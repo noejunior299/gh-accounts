@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-25
+
+### Added
+
+- Native Windows launcher `bin/gh-accounts.exe`, cross-compiled from `src/windows-launcher/gh-accounts.c` with mingw-w64 in CI and in the release workflow. It runs `bin/gh-accounts.ps1` with PowerShell 7 (pwsh.exe) or Windows PowerShell, forwards all arguments, and returns the script exit code. winget portable packages only accept .exe files, so the winget manifest points at this launcher.
+- `bin/gh-accounts.cmd` wrapper for cmd.exe, included in the Windows release zip. It calls gh-accounts.exe when present and falls back to Windows PowerShell.
+- Pester coverage for the Windows launcher (version output, output parity with gh-accounts.ps1, exit codes, and the .cmd wrapper).
+
+### Changed
+
+- The Windows release zip now includes bin/gh-accounts.exe and bin/gh-accounts.cmd. The Unix tarball is unchanged.
+- install.ps1 copies bin/gh-accounts.exe when the source archive contains it.
+- Remote installers pin to the v1.1.0 GitHub Release.
+- Packaging manifests under packaging/ target v1.1.0. The winget manifests use schema 1.28.0 and reference gh-accounts-1.1.0\bin\gh-accounts.exe.
+- CI cross-compiles the Windows launcher on Ubuntu and runs it in the Windows job.
+
 ### Added
 
 - Zsh completion (`completions/_gh-accounts`) covering the live CLI surface, nested `agent` and `split-mode` actions, and dynamic account names from `~/.ssh/config` and split-mode files.
@@ -44,5 +60,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Installers, uninstallers, bash/fish completions, and a man page.
 - CI with ShellCheck, BATS, and PowerShell syntax checks, plus tagged GitHub Releases with checksums.
 
-[Unreleased]: https://github.com/noejunior299/gh-accounts/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/noejunior299/gh-accounts/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/noejunior299/gh-accounts/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/noejunior299/gh-accounts/releases/tag/v1.0.0

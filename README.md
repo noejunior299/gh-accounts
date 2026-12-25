@@ -51,7 +51,7 @@ The installer copies the CLI, libraries, bash/zsh/fish completions, and the man 
 curl -fsSL https://raw.githubusercontent.com/noejunior299/gh-accounts/main/install.sh | sudo bash
 ```
 
-Remote installs download the pinned `v1.0.0` GitHub Release archive and verify it against `SHA256SUMS`. Override the version with `GH_ACCOUNTS_VERSION=vX.Y.Z`.
+Remote installs download the pinned `v1.1.0` GitHub Release archive and verify it against `SHA256SUMS`. Override the version with `GH_ACCOUNTS_VERSION=vX.Y.Z`.
 
 ### Windows
 
@@ -71,7 +71,7 @@ PowerShell -ExecutionPolicy Bypass -File install.ps1
 Set-ExecutionPolicy RemoteSigned -Scope CurrentUser -Force; $s=(New-Object Net.WebClient).DownloadString('https://raw.githubusercontent.com/noejunior299/gh-accounts/main/install.ps1'); iex $s
 ```
 
-Remote installs download the pinned `v1.0.0` Windows release zip and verify it against `SHA256SUMS`. Override the version with `$env:GH_ACCOUNTS_VERSION = 'vX.Y.Z'` or `-Version vX.Y.Z`.
+Remote installs download the pinned `v1.1.0` Windows release zip and verify it against `SHA256SUMS`. Override the version with `$env:GH_ACCOUNTS_VERSION = 'vX.Y.Z'` or `-Version vX.Y.Z`.
 
 > **Note:** Run PowerShell as **Administrator** for the installer. The script copies files to `%ProgramFiles%\gh-accounts\` and adds the `bin\` folder to your user PATH.
 
@@ -249,7 +249,8 @@ gh-accounts/
 ├── bin/
 │   ├── gh-accounts          # CLI entry point (Bash — Linux/macOS)
 │   ├── gh-accounts.ps1      # CLI entry point (PowerShell — Windows)
-│   └── gh-accounts.cmd      # Wrapper (Windows, created by install.ps1)
+│   ├── gh-accounts.exe      # Native Windows launcher for gh-accounts.ps1 (built by CI)
+│   └── gh-accounts.cmd      # cmd.exe wrapper (Windows)
 ├── lib/
 │   ├── utils.sh             # Colors, logging, validation, constants (Bash)
 │   ├── config.sh            # SSH config read/write (Bash)

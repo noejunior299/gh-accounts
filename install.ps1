@@ -44,7 +44,7 @@ function die     { error $args; exit 1 }
 
 function Get-ReleaseTag {
     param([string]$Value)
-    if ([string]::IsNullOrWhiteSpace($Value)) { return "v1.0.0" }
+    if ([string]::IsNullOrWhiteSpace($Value)) { return "v1.1.0" }
     if ($Value.StartsWith("v")) { return $Value }
     return "v$Value"
 }
@@ -131,7 +131,7 @@ if (-not $Version) {
     if ($env:GH_ACCOUNTS_VERSION) {
         $Version = $env:GH_ACCOUNTS_VERSION
     } else {
-        $Version = "v1.0.0"
+        $Version = "v1.1.0"
     }
 }
 
@@ -217,6 +217,10 @@ New-Item -ItemType Directory -Path "$installDir\lib" -Force | Out-Null
 
 # Copy files
 Copy-Item "$sourceDir\bin\gh-accounts.ps1" "$installDir\bin\gh-accounts.ps1" -Force
+# Native launcher (v1.1.0+). Older release archives do not include it.
+if (Test-Path "$sourceDir\bin\gh-accounts.exe") {
+    Copy-Item "$sourceDir\bin\gh-accounts.exe" "$installDir\bin\gh-accounts.exe" -Force
+}
 Copy-Item "$sourceDir\lib\GhAccounts.psm1" "$installDir\lib\GhAccounts.psm1" -Force
 Copy-Item "$sourceDir\lib\GhAccounts.psd1" "$installDir\lib\GhAccounts.psd1" -Force
 if (Test-Path "$sourceDir\VERSION") {
@@ -227,9 +231,13 @@ if (Test-Path "$sourceDir\LICENSE") {
 }
 
 # Create gh-accounts.cmd wrapper so users can run `gh-accounts`
-$cmdWrapper = '@echo off
-powershell -ExecutionPolicy Bypass -File "%~dp0\gh-accounts.ps1" %*'
-$cmdWrapper | Out-File -FilePath "$installDir\bin\gh-accounts.cmd" -Encoding ASCII -Force
+if (Test-Path "$sourceDir\bin\gh-accounts.cmd") {
+    Copy-Item "$sourceDir\bin\gh-accounts.cmd" "$installDir\bin\gh-accounts.cmd" -Force
+} else {
+    $cmdWrapper = "@echo off
+powershell -ExecutionPolicy Bypass -File " + '"%~dp0\gh-accounts.ps1"' + " %*"
+    $cmdWrapper | Out-File -FilePath "$installDir\bin\gh-accounts.cmd" -Encoding ASCII -Force
+}
 
 # Remove legacy wrappers
 Remove-Item "$installDir\bin\gh-accounts.bat" -ErrorAction SilentlyContinue

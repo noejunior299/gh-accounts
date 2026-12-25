@@ -1,6 +1,6 @@
 @{
     RootModule        = 'GhAccounts.psm1'
-    ModuleVersion     = '1.0.0'
+    ModuleVersion     = '1.1.0'
     GUID              = '2a8f4c6e-9b3d-4a1e-8c7f-5d2b9e1a3c6f'
     Author            = 'noejunior299'
     CompanyName       = 'gh-accounts'

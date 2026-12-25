@@ -31,9 +31,20 @@ copy_common() {
     cp install.sh uninstall.sh install.ps1 uninstall.ps1 "${dest}/"
 }
 
+# The Windows zip ships a native bin/gh-accounts.exe launcher because winget
+# only accepts .exe files as portable installers. Build it when missing.
+if [[ ! -f bin/gh-accounts.exe ]]; then
+    bash scripts/build-windows-launcher.sh bin/gh-accounts.exe
+fi
+
 copy_common "${STAGE_DIR}"
 
 tar -C "${DIST_DIR}" -czf "${DIST_DIR}/${UNIX_ARCHIVE}" "gh-accounts-${VERSION}"
+
+# Windows-only launchers: native .exe (required by winget portable packages)
+# and a .cmd wrapper for cmd.exe.
+cp bin/gh-accounts.exe "${STAGE_DIR}/bin/gh-accounts.exe"
+cp bin/gh-accounts.cmd "${STAGE_DIR}/bin/gh-accounts.cmd"
 
 if command -v zip >/dev/null 2>&1; then
     (cd "${DIST_DIR}" && zip -qr "${WINDOWS_ARCHIVE}" "gh-accounts-${VERSION}")

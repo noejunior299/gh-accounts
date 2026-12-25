@@ -54,12 +54,12 @@ source_install_helpers() {
     GH_ACCOUNTS_INSTALL_LIB_ONLY=1 source "${REPO_ROOT}/install.sh"
 }
 
-@test "install.sh defaults remote installs to v1.0.0" {
-    grep -q 'GH_ACCOUNTS_VERSION="${GH_ACCOUNTS_VERSION:-v1.0.0}"' "${REPO_ROOT}/install.sh"
+@test "install.sh defaults remote installs to v1.1.0" {
+    grep -q 'GH_ACCOUNTS_VERSION="${GH_ACCOUNTS_VERSION:-v1.1.0}"' "${REPO_ROOT}/install.sh"
 }
 
-@test "install.ps1 defaults remote installs to v1.0.0" {
-    grep -q 'v1.0.0' "${REPO_ROOT}/install.ps1"
+@test "install.ps1 defaults remote installs to v1.1.0" {
+    grep -q 'v1.1.0' "${REPO_ROOT}/install.ps1"
     grep -q 'GH_ACCOUNTS_VERSION' "${REPO_ROOT}/install.ps1"
     grep -q 'SHA256SUMS' "${REPO_ROOT}/install.ps1"
     grep -q 'Get-FileHash -Algorithm SHA256' "${REPO_ROOT}/install.ps1"

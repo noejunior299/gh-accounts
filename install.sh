@@ -7,7 +7,7 @@
 set -euo pipefail
 
 PREFIX="${PREFIX:-/usr/local}"
-GH_ACCOUNTS_VERSION="${GH_ACCOUNTS_VERSION:-v1.0.0}"
+GH_ACCOUNTS_VERSION="${GH_ACCOUNTS_VERSION:-v1.1.0}"
 GH_ACCOUNTS_RELEASE_BASE="${GH_ACCOUNTS_RELEASE_BASE:-https://github.com/noejunior299/gh-accounts/releases/download}"
 INSTALL_BIN_DIR="${PREFIX}/bin"
 INSTALL_BIN="${INSTALL_BIN_DIR}/gh-accounts"
