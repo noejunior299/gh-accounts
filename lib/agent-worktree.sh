@@ -202,12 +202,34 @@ agent_worktree_run() {
     fi
 
     log_info "Running in agent worktree: ${wt}"
-    ( cd "${wt}" && "${cmd[@]}" )
-    local status=$?
+
+    local status=0
+    local cleaned=0
+
+    _agent_worktree_run_cleanup() {
+        if [[ ${cleaned} -eq 1 ]]; then
+            return 0
+        fi
+        cleaned=1
+        if [[ ${rm_after} -eq 1 && -d "${wt}" ]]; then
+            git -C "${repo}" worktree remove --force "${wt}" >/dev/null 2>&1 || true
+            log_success "Removed worktree '${agent}' after run."
+        fi
+    }
 
     if [[ ${rm_after} -eq 1 ]]; then
-        git -C "${repo}" worktree remove --force "${wt}"
-        log_success "Removed worktree '${agent}' after run."
+        trap '_agent_worktree_run_cleanup' EXIT
+        trap '_agent_worktree_run_cleanup; trap - EXIT INT TERM; kill -INT $$' INT
+        trap '_agent_worktree_run_cleanup; trap - EXIT INT TERM; kill -TERM $$' TERM
+    fi
+
+    # Capture the wrapped command status without tripping set -e, so --rm
+    # cleanup still runs when the command fails.
+    ( cd "${wt}" && "${cmd[@]}" ) || status=$?
+
+    if [[ ${rm_after} -eq 1 ]]; then
+        trap - EXIT INT TERM
+        _agent_worktree_run_cleanup
     fi
     return "${status}"
 }
