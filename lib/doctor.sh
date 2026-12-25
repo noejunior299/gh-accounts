@@ -92,7 +92,7 @@ doctor_check_permissions() {
     fi
 
     local dir_perms
-    dir_perms="$(stat -c '%a' "${GH_SSH_DIR}" 2>/dev/null)"
+    dir_perms="$(file_mode "${GH_SSH_DIR}" 2>/dev/null || true)"
     if [[ "${dir_perms}" != "700" ]]; then
         echo -e "${CLR_RED}${dir_perms} (expected 700)${CLR_RESET}"
         echo -e "    ${CLR_YELLOW}→ Fix: chmod 700 ~/.ssh${CLR_RESET}"
@@ -105,7 +105,7 @@ doctor_check_permissions() {
     if [[ -f "${GH_SSH_CONFIG}" ]]; then
         echo -n "  Checking config permissions... "
         local cfg_perms
-        cfg_perms="$(stat -c '%a' "${GH_SSH_CONFIG}" 2>/dev/null)"
+        cfg_perms="$(file_mode "${GH_SSH_CONFIG}" 2>/dev/null || true)"
         if [[ "${cfg_perms}" != "600" && "${cfg_perms}" != "644" ]]; then
             echo -e "${CLR_RED}${cfg_perms} (expected 600)${CLR_RESET}"
             echo -e "    ${CLR_YELLOW}→ Fix: chmod 600 ~/.ssh/config${CLR_RESET}"
@@ -194,7 +194,7 @@ doctor_check_keys() {
         fi
 
         local perms
-        perms="$(stat -c '%a' "${kp}" 2>/dev/null)"
+        perms="$(file_mode "${kp}" 2>/dev/null || true)"
         if [[ "${perms}" != "600" ]]; then
             if [[ ${key_issues} -eq 0 ]]; then
                 echo ""
@@ -265,7 +265,7 @@ doctor_check_split_mode() {
 
         if [[ -d "${GH_SPLIT_DIR}" ]]; then
             local split_perms
-            split_perms="$(stat -c '%a' "${GH_SPLIT_DIR}" 2>/dev/null)"
+            split_perms="$(file_mode "${GH_SPLIT_DIR}" 2>/dev/null || true)"
             if [[ "${split_perms}" != "700" ]]; then
                 echo -e "    ${CLR_YELLOW}⚠ Split dir permissions: ${split_perms} (expected 700)${CLR_RESET}"
                 _doctor_issues=$((_doctor_issues + 1))

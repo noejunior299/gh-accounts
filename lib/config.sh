@@ -69,16 +69,7 @@ config_remove_unified() {
         fi
         printf '%s\n' "${line}" >> "${tmp_file}"
     done < "${GH_SSH_CONFIG}"
-    # Drop trailing blank lines left behind by the removed block.
-    awk '
-        { lines[NR] = $0 }
-        END {
-            last = NR
-            while (last > 0 && lines[last] ~ /^[[:space:]]*$/) last--
-            for (i = 1; i <= last; i++) print lines[i]
-        }
-    ' "${tmp_file}" > "${tmp_file}.trim"
-    mv "${tmp_file}.trim" "${tmp_file}"
+    trim_trailing_blank_lines "${tmp_file}" || true
     mv "${tmp_file}" "${GH_SSH_CONFIG}"
     chmod 600 "${GH_SSH_CONFIG}"
     log_info "Removed host block for '${account}' from ${GH_SSH_CONFIG}."
@@ -234,7 +225,7 @@ config_disable_split_mode() {
     tmp_include="$(mktemp)"
     awk -v include="${include_line}" '$0 != include { print }' "${GH_SSH_CONFIG}" > "${tmp_include}"
     mv "${tmp_include}" "${GH_SSH_CONFIG}"
-    sed -i '/./,$!d' "${GH_SSH_CONFIG}"
+    sed_inplace "${GH_SSH_CONFIG}" '/./,$!d'
     chmod 600 "${GH_SSH_CONFIG}"
     log_success "Split mode disabled. Include directive removed from ${GH_SSH_CONFIG}."
 }
