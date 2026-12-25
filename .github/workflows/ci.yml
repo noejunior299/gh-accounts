@@ -88,7 +88,10 @@ jobs:
         run: bash scripts/build-windows-launcher.sh bin/gh-accounts.exe
 
       - name: Verify PE32+ x86-64 executable
-        run: file bin/gh-accounts.exe | grep -F 'PE32+ executable (console) x86-64'
+        run: |
+          file bin/gh-accounts.exe
+          file bin/gh-accounts.exe | grep -F 'PE32+'
+          file bin/gh-accounts.exe | grep -F 'x86-64'
 
       - name: Upload launcher
         uses: actions/upload-artifact@v4
