@@ -27,9 +27,6 @@ import_resolve_path() {
     local dir base
     dir="$(dirname "${p}")"
     base="$(basename "${p}")"
-    if [[ -d "${dir}" ]]; then
-        dir="$(cd "${dir}" && pwd -P)"
-    fi
     printf '%s\n' "${dir%/}/${base}"
 }
 
