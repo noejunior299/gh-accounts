@@ -1,0 +1,14 @@
+pkgbase = gh-accounts
+	pkgdesc = Manage multiple GitHub SSH identities
+	pkgver = 1.0.0
+	pkgrel = 1
+	url = https://github.com/noejunior299/gh-accounts
+	arch = any
+	license = MIT
+	depends = bash
+	depends = openssh
+	depends = git
+	source = gh-accounts-1.0.0.tar.gz::https://github.com/noejunior299/gh-accounts/releases/download/v1.0.0/gh-accounts-1.0.0-unix.tar.gz
+	sha256sums = 8e4cb8f780260e01fe60552cfeb4fc148166eac928e6264325da5e0898329cd4
+
+pkgname = gh-accounts
