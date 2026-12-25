@@ -346,19 +346,29 @@ config_set_default() {
 
     ensure_ssh_config
 
-    # Remove any existing Host github.com block managed by gh-accounts
+    # Remove only the gh-accounts-managed default block. A manually written
+    # "Host github.com" stanza without the managed marker must be preserved.
     if [[ -f "${GH_SSH_CONFIG}" ]]; then
         local tmp_file
         tmp_file="$(mktemp)"
         local skip=0
-        while IFS= read -r line; do
-            if [[ "${line}" =~ ^#\ gh-accounts\ ::\ default ]]; then skip=1; continue; fi
-            if [[ ${skip} -eq 1 ]]; then
-                [[ -z "${line}" ]] && { skip=0; continue; }
+        local managed_default_prefix="# gh-accounts :: default "
+        while IFS= read -r line || [[ -n "${line}" ]]; do
+            if [[ "${skip}" -eq 0 && "${line}" == "${managed_default_prefix}"* ]]; then
+                skip=1
                 continue
             fi
-            if [[ "${line}" =~ ^Host\ github\.com$ ]]; then skip=1; continue; fi
-            echo "${line}" >> "${tmp_file}"
+            if [[ ${skip} -eq 1 ]]; then
+                if [[ -z "${line}" ]]; then
+                    skip=0
+                    continue
+                fi
+                if [[ "${line}" == "Host github.com" || "${line}" =~ ^[[:space:]] ]]; then
+                    continue
+                fi
+                skip=0
+            fi
+            printf '%s\n' "${line}" >> "${tmp_file}"
         done < "${GH_SSH_CONFIG}"
         mv "${tmp_file}" "${GH_SSH_CONFIG}"
     fi
