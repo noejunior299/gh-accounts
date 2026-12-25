@@ -10,9 +10,17 @@
     Supports both local execution (from a cloned repo) and remote
     installation via:
       iwr -UseBasicParsing https://.../install.ps1 | iex
+
+    Remote installs download the pinned GitHub Release archive and verify
+    it against SHA256SUMS. Override the version with -Version or
+    $env:GH_ACCOUNTS_VERSION.
 #>
 
 #Requires -Version 5.1
+
+param(
+    [string]$Version = ""
+)
 
 # Explicit admin check (works even when piped via iex)
 $currentPrincipal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
@@ -34,6 +42,105 @@ function warn    { Write-Host "$CLR_YELLOW[warn]$CLR_RESET    $args" }
 function error   { Write-Host "$CLR_RED[error]$CLR_RESET   $args" -ForegroundColor Red }
 function die     { error $args; exit 1 }
 
+function Get-ReleaseTag {
+    param([string]$Value)
+    if ([string]::IsNullOrWhiteSpace($Value)) { return "v1.0.0" }
+    if ($Value.StartsWith("v")) { return $Value }
+    return "v$Value"
+}
+
+function Get-ReleaseVersion {
+    param([string]$Value)
+    $tag = Get-ReleaseTag $Value
+    if ($tag.StartsWith("v")) { return $tag.Substring(1) }
+    return $tag
+}
+
+function Get-Sha256Hex {
+    param([string]$Path)
+    return (Get-FileHash -Algorithm SHA256 -Path $Path).Hash.ToLowerInvariant()
+}
+
+function Get-ExpectedChecksum {
+    param(
+        [string]$SumsPath,
+        [string]$FileName
+    )
+    foreach ($line in Get-Content -Path $SumsPath) {
+        $trimmed = $line.Trim()
+        if (-not $trimmed) { continue }
+        $parts = $trimmed -split '\s+', 2
+        if ($parts.Count -lt 2) { continue }
+        $listed = $parts[1].TrimStart('*')
+        $listedName = Split-Path -Leaf $listed
+        if ($listedName -eq $FileName) {
+            return $parts[0].ToLowerInvariant()
+        }
+    }
+    return $null
+}
+
+function Assert-Sha256 {
+    param(
+        [string]$ArchivePath,
+        [string]$SumsPath
+    )
+    $fileName = Split-Path -Leaf $ArchivePath
+    $expected = Get-ExpectedChecksum -SumsPath $SumsPath -FileName $fileName
+    if (-not $expected) {
+        die "SHA256SUMS does not contain an entry for $fileName."
+    }
+    $actual = Get-Sha256Hex -Path $ArchivePath
+    if ($actual -ne $expected) {
+        die "Checksum verification failed for $fileName."
+    }
+}
+
+function Copy-OrDownload {
+    param(
+        [string]$Source,
+        [string]$Destination
+    )
+    $parentDir = Split-Path -Parent $Destination
+    if (-not (Test-Path $parentDir)) {
+        New-Item -ItemType Directory -Path $parentDir -Force | Out-Null
+    }
+
+    if (Test-Path -LiteralPath $Source) {
+        Copy-Item -LiteralPath $Source -Destination $Destination -Force
+        return
+    }
+
+    if ($Source.StartsWith("file://")) {
+        $localPath = $Source.Substring(7)
+        if (-not (Test-Path -LiteralPath $localPath)) {
+            die "Failed to read $Source"
+        }
+        Copy-Item -LiteralPath $localPath -Destination $Destination -Force
+        return
+    }
+
+    try {
+        Invoke-WebRequest -UseBasicParsing -Uri $Source -OutFile $Destination -ErrorAction Stop
+    } catch {
+        die "Failed to download $Source`: $_"
+    }
+}
+
+if (-not $Version) {
+    if ($env:GH_ACCOUNTS_VERSION) {
+        $Version = $env:GH_ACCOUNTS_VERSION
+    } else {
+        $Version = "v1.0.0"
+    }
+}
+
+$releaseBase = if ($env:GH_ACCOUNTS_RELEASE_BASE) {
+    $env:GH_ACCOUNTS_RELEASE_BASE.TrimEnd('/')
+} else {
+    "https://github.com/noejunior299/gh-accounts/releases/download"
+}
+
 # ---------------------------------------------------------------------------
 # Resolve source directory (local clone or download from GitHub)
 # ---------------------------------------------------------------------------
@@ -48,37 +155,39 @@ if ($MyInvocation.MyCommand.Path) {
 }
 
 if (-not $sourceDir) {
-    # Remote install — download to a temp folder
+    $tag = Get-ReleaseTag $Version
+    $releaseVersion = Get-ReleaseVersion $Version
+    $archiveName = "gh-accounts-$releaseVersion-windows.zip"
     $tmpDir = Join-Path $env:TEMP "gh-accounts-install"
     if (Test-Path $tmpDir) { Remove-Item $tmpDir -Recurse -Force -ErrorAction SilentlyContinue }
     New-Item -ItemType Directory -Path $tmpDir -Force | Out-Null
 
-    $githubUrl = "https://raw.githubusercontent.com/noejunior299/gh-accounts/main"
-    $filesToDownload = @(
-        "bin/gh-accounts.ps1",
-        "lib/GhAccounts.psm1",
-        "lib/GhAccounts.psd1",
-        "VERSION",
-        "LICENSE"
-    )
+    $archivePath = Join-Path $tmpDir $archiveName
+    $sumsPath = Join-Path $tmpDir "SHA256SUMS"
+    $releaseRoot = "$releaseBase/$tag"
 
-    info "Downloading gh-accounts from GitHub..."
-    foreach ($relativePath in $filesToDownload) {
-        $url = "$githubUrl/$relativePath"
-        $dest = Join-Path $tmpDir $relativePath
-        $parentDir = Split-Path -Parent $dest
-        if (-not (Test-Path $parentDir)) {
-            New-Item -ItemType Directory -Path $parentDir -Force | Out-Null
-        }
-        try {
-            Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $dest -ErrorAction Stop
-            info "  Downloaded $relativePath"
-        } catch {
-            die "Failed to download $url`: $_"
-        }
+    info "Downloading gh-accounts $tag from GitHub Releases..."
+    Copy-OrDownload -Source "$releaseRoot/$archiveName" -Destination $archivePath
+    Copy-OrDownload -Source "$releaseRoot/SHA256SUMS" -Destination $sumsPath
+    Assert-Sha256 -ArchivePath $archivePath -SumsPath $sumsPath
+    info "Verified SHA-256 checksum for $archiveName."
+
+    try {
+        Expand-Archive -LiteralPath $archivePath -DestinationPath $tmpDir -Force
+    } catch {
+        die "Failed to extract $archiveName`: $_"
     }
 
-    $sourceDir = $tmpDir
+    $extracted = Join-Path $tmpDir "gh-accounts-$releaseVersion"
+    if (-not (Test-Path (Join-Path $extracted "bin\gh-accounts.ps1"))) {
+        $candidate = Get-ChildItem -Path $tmpDir -Directory | Select-Object -First 1
+        if ($candidate) { $extracted = $candidate.FullName }
+    }
+    if (-not (Test-Path (Join-Path $extracted "bin\gh-accounts.ps1"))) {
+        die "Release archive did not contain bin\gh-accounts.ps1."
+    }
+
+    $sourceDir = $extracted
 }
 
 $installDir = "$env:ProgramFiles\gh-accounts"
@@ -157,5 +266,5 @@ Write-Host ""
 
 # Clean up temp download
 if ($sourceDir -like "$env:TEMP\gh-accounts-install*") {
-    Remove-Item $sourceDir -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item (Join-Path $env:TEMP "gh-accounts-install") -Recurse -Force -ErrorAction SilentlyContinue
 }

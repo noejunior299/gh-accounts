@@ -43,11 +43,15 @@ cd gh-accounts
 sudo bash install.sh
 ```
 
+The installer copies the CLI, libraries, bash/fish completions, and the man page under `/usr/local`.
+
 #### One-liner (remote)
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/noejunior299/gh-accounts/main/install.sh | sudo bash
 ```
+
+Remote installs download the pinned `v1.0.0` GitHub Release archive and verify it against `SHA256SUMS`. Override the version with `GH_ACCOUNTS_VERSION=vX.Y.Z`.
 
 ### Windows
 
@@ -66,6 +70,8 @@ PowerShell -ExecutionPolicy Bypass -File install.ps1
 ```powershell
 Set-ExecutionPolicy RemoteSigned -Scope CurrentUser -Force; $s=(New-Object Net.WebClient).DownloadString('https://raw.githubusercontent.com/noejunior299/gh-accounts/main/install.ps1'); iex $s
 ```
+
+Remote installs download the pinned `v1.0.0` Windows release zip and verify it against `SHA256SUMS`. Override the version with `$env:GH_ACCOUNTS_VERSION = 'vX.Y.Z'` or `-Version vX.Y.Z`.
 
 > **Note:** Run PowerShell as **Administrator** for the installer. The script copies files to `%ProgramFiles%\gh-accounts\` and adds the `bin\` folder to your user PATH.
 
@@ -399,7 +405,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, lint, tests, and pull request 
 - [ ] `gh-accounts import` — import existing SSH keys into management
 - [ ] `gh-accounts config` — interactive setup wizard
 - [ ] Optional GPG-signed key metadata
-- [ ] Install completions and man page from `install.sh`
+- [x] Install completions and man page from `install.sh`
 - [ ] AUR / Homebrew / Scoop / winget packaging
 
 ---

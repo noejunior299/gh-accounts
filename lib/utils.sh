@@ -136,6 +136,83 @@ regex_escape() {
 }
 
 # ---------------------------------------------------------------------------
+# Portable filesystem helpers (GNU coreutils and BSD/macOS)
+# ---------------------------------------------------------------------------
+
+# Print octal permission bits for a path (e.g. 700, 600).
+# Tries GNU `stat -c '%a'` first, then BSD/macOS `stat -f '%Lp'`.
+# Returns non-zero if the mode cannot be read.
+file_mode() {
+    local path="${1:-}"
+    local mode=""
+
+    [[ -n "${path}" ]] || return 1
+
+    if mode="$(stat -c '%a' "${path}" 2>/dev/null)" && [[ "${mode}" =~ ^[0-7]{3,4}$ ]]; then
+        printf '%s\n' "${mode}"
+        return 0
+    fi
+
+    if mode="$(stat -f '%Lp' "${path}" 2>/dev/null)" && [[ "${mode}" =~ ^[0-7]{3,4}$ ]]; then
+        printf '%s\n' "${mode}"
+        return 0
+    fi
+
+    return 1
+}
+
+# Apply a sed script to a file in place without GNU `sed -i`.
+# BSD/macOS `sed -i` requires a backup suffix; using `-i -e ...` can create
+# stray files named with a `-e` suffix. This helper writes a temp file and
+# replaces the original while preserving permission bits.
+# Usage: sed_inplace <file> [sed args...]
+sed_inplace() {
+    local file="${1:-}"
+    shift || return 1
+
+    [[ -n "${file}" && -f "${file}" ]] || return 1
+    [[ $# -gt 0 ]] || return 1
+
+    local tmp mode
+    tmp="$(mktemp "${TMPDIR:-/tmp}/gh-accounts-sed.XXXXXX")" || return 1
+
+    if ! sed "$@" "${file}" > "${tmp}"; then
+        rm -f "${tmp}"
+        return 1
+    fi
+
+    mode="$(file_mode "${file}" 2>/dev/null || true)"
+    mv "${tmp}" "${file}"
+    if [[ -n "${mode}" ]]; then
+        chmod "${mode}" "${file}"
+    fi
+}
+
+# Drop trailing blank lines from a file in place, preserving permissions.
+trim_trailing_blank_lines() {
+    local file="${1:-}"
+    [[ -n "${file}" && -f "${file}" ]] || return 1
+
+    local tmp mode
+    tmp="$(mktemp "${TMPDIR:-/tmp}/gh-accounts-trim.XXXXXX")" || return 1
+
+    awk '
+        { lines[NR] = $0 }
+        END {
+            last = NR
+            while (last > 0 && lines[last] == "") last--
+            for (i = 1; i <= last; i++) print lines[i]
+        }
+    ' "${file}" > "${tmp}"
+
+    mode="$(file_mode "${file}" 2>/dev/null || true)"
+    mv "${tmp}" "${file}"
+    if [[ -n "${mode}" ]]; then
+        chmod "${mode}" "${file}"
+    fi
+}
+
+# ---------------------------------------------------------------------------
 # SSH directory & permissions
 # ---------------------------------------------------------------------------
 ensure_ssh_dir() {
