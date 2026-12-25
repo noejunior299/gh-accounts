@@ -9,10 +9,9 @@ install path matches the GitHub Release archives:
 | Windows zip | `https://github.com/noejunior299/gh-accounts/releases/download/v1.1.0/gh-accounts-1.1.0-windows.zip` | `de0dd7628e7d7e71f0655a7c959380e50d745b356072684423c64142b050d62c` |
 
 Both archives unpack to a single top-level directory, `gh-accounts-1.1.0/`, with
-`bin/`, `lib/`, `completions/`, and `man/` inside it. The v1.1.0 tarball ships
-bash and fish completions. Zsh completion (`completions/_gh-accounts`) is
-installed by the Homebrew and AUR recipes when that file is present in a later
-archive.
+`bin/`, `lib/`, `completions/`, and `man/` inside it. The v1.1.0 tarball ships bash, fish, and zsh
+completions. Zsh completion (`completions/_gh-accounts`) is installed by the
+Homebrew and AUR recipes when that file is present.
 
 ## Homebrew tap
 
