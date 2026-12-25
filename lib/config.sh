@@ -223,7 +223,7 @@ config_disable_split_mode() {
     grep -qF "${include_line}" "${GH_SSH_CONFIG}" 2>/dev/null || { log_warn "Split mode is not enabled."; return 0; }
     local tmp_include
     tmp_include="$(mktemp)"
-    awk -v include="${include_line}" '$0 != include { print }' "${GH_SSH_CONFIG}" > "${tmp_include}"
+    awk -v target="${include_line}" '$0 != target { print }' "${GH_SSH_CONFIG}" > "${tmp_include}"
     mv "${tmp_include}" "${GH_SSH_CONFIG}"
     sed_inplace "${GH_SSH_CONFIG}" '/./,$!d'
     chmod 600 "${GH_SSH_CONFIG}"
