@@ -10,7 +10,7 @@ _gh_accounts_completion() {
     prev="${COMP_WORDS[COMP_CWORD-1]}"
 
     # Main commands
-    local commands="create list delete update switch test agent-status agent-load agent-clean agent-reset harden backup restore doctor split-mode merge-configs export version help"
+    local commands="create import list delete update switch test agent-status agent-load agent-clean agent-reset harden backup restore doctor split-mode merge-configs export version help"
 
     # Get all existing account names (if possible)
     local accounts=""
@@ -50,6 +50,9 @@ _gh_accounts_completion() {
                 export)
                     COMPREPLY=($(compgen -W "--json" -- "${cur}"))
                     ;;
+                import)
+                    COMPREPLY=($(compgen -W "--key --email --username --scan --json --non-interactive" -- "${cur}"))
+                    ;;
             esac
             ;;
         3)
@@ -59,6 +62,18 @@ _gh_accounts_completion() {
                     # Email argument - no completion
                     ;;
             esac
+            ;;
+        *)
+            if [[ " ${COMP_WORDS[*]} " == *" import "* ]]; then
+                case "${prev}" in
+                    --key)
+                        COMPREPLY=($(compgen -f -- "${cur}"))
+                        ;;
+                    *)
+                        COMPREPLY=($(compgen -W "--key --email --username --scan --json --non-interactive" -- "${cur}"))
+                        ;;
+                esac
+            fi
             ;;
     esac
 

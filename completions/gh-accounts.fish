@@ -4,7 +4,7 @@
 # =============================================================================
 
 # Main commands
-set -l commands 'create' 'list' 'ls' 'delete' 'rm' 'update' 'switch' 'test' \
+set -l commands 'create' 'import' 'list' 'ls' 'delete' 'rm' 'update' 'switch' 'test' \
     'agent-status' 'agent-load' 'agent-clean' 'agent-reset' 'harden' \
     'backup' 'restore' 'doctor' 'split-mode' 'merge-configs' 'export' \
     'version' 'help'
@@ -36,6 +36,14 @@ complete -c gh-accounts -n '__fish_use_subcommand_from_list agent-load' -f -a '(
 
 # Split-mode command
 complete -c gh-accounts -n '__fish_use_subcommand_from_list split-mode' -f -a 'enable disable' -d 'Enable or disable split mode'
+
+# Import command
+complete -c gh-accounts -n '__fish_seen_subcommand_from import' -l key -r -d 'Existing private key to import'
+complete -c gh-accounts -n '__fish_seen_subcommand_from import' -l email -r -d 'Email for the imported account'
+complete -c gh-accounts -n '__fish_seen_subcommand_from import' -l username -r -d 'GitHub username'
+complete -c gh-accounts -n '__fish_seen_subcommand_from import' -l scan -d 'List existing ~/.ssh/id_* private keys'
+complete -c gh-accounts -n '__fish_seen_subcommand_from import' -l json -d 'Print JSON output'
+complete -c gh-accounts -n '__fish_seen_subcommand_from import' -l non-interactive -d 'Do not prompt'
 
 # Export command
 complete -c gh-accounts -n '__fish_use_subcommand_from_list export' -f -a '--json' -d 'Export as JSON'

@@ -327,7 +327,7 @@ config_get_all_aliases() {
 config_set_default() {
     local account="${1}"
     local key_path
-    key_path="$(key_path_for "${account}")"
+    key_path="$(config_get_key_path "${account}")"
     [[ ! -f "${key_path}" ]] && die "Key not found for account '${account}': ${key_path}"
 
     # Check if split mode is enabled
@@ -378,4 +378,21 @@ EOF
     } >> "${GH_SSH_CONFIG}"
     chmod 600 "${GH_SSH_CONFIG}"
     log_success "Set '${account}' as the default SSH account for github.com."
+}
+
+# Return the IdentityFile configured for ACCOUNT (expanded), falling back to the
+# conventional ~/.ssh/github-<account> path. Lets imported keys that live at a
+# custom path (e.g. ~/.ssh/id_ed25519) be found by agent and default commands.
+config_get_key_path() {
+    local account="${1}"
+    local accounts
+    accounts="$(config_list_accounts 2>/dev/null)" || true
+    local acct _email alias kp _mode _managed
+    while IFS='|' read -r acct _email alias kp _mode _managed; do
+        if [[ "${acct}" == "${account}" && -n "${kp}" && "${alias}" != "github.com" ]]; then
+            printf '%s\n' "${kp}"
+            return 0
+        fi
+    done <<< "${accounts}"
+    key_path_for "${account}"
 }

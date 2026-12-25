@@ -303,3 +303,61 @@ Describe "Windows native launcher" {
         $output | Should -Match "gh-accounts v"
     }
 }
+
+Describe "import existing SSH keys" {
+    BeforeEach {
+        $script:HomeDir = Get-IsolatedHome
+        Import-IsolatedModule -HomeDir $script:HomeDir
+        $script:SshDir = Join-Path $script:HomeDir ".ssh"
+        $script:KeyPath = Join-Path $script:SshDir "id_ed25519"
+        ssh-keygen -t ed25519 -N '' -C "me@example.com" -f $script:KeyPath -q | Out-Null
+        $script:KeyHash = (Get-FileHash -LiteralPath $script:KeyPath -Algorithm SHA256).Hash
+    }
+
+    It "registers an existing key non-interactively without changing it" {
+        Import-GhAccount -Account "work" -Key $script:KeyPath -Username "octocat" -Email "me@example.com" -NonInteractive | Out-Null
+        $config = Get-Content (Join-Path $script:SshDir "config") -Raw
+        $config | Should -Match "(?m)^Host github-work\s*$"
+        $config | Should -Match "IdentityFile ~/.ssh/id_ed25519"
+        $config | Should -Match "gh-accounts :: work <me@example.com>"
+        $config | Should -Match "gh-accounts-user :: work <octocat>"
+        (Get-FileHash -LiteralPath $script:KeyPath -Algorithm SHA256).Hash | Should -Be $script:KeyHash
+        Test-Path (Join-Path $script:SshDir "github-work") | Should -BeFalse
+    }
+
+    It "fails when the private key is missing" {
+        $missing = Join-Path $script:SshDir "missing_key"
+        { Import-GhAccount -Account "work" -Key $missing -Email "me@example.com" -NonInteractive } | Should -Throw "*not found*"
+        Test-Path (Join-Path $script:SshDir "config") | Should -BeFalse
+    }
+
+    It "rejects a duplicate alias" {
+        Import-GhAccount -Account "work" -Key $script:KeyPath -Email "me@example.com" -NonInteractive | Out-Null
+        { Import-GhAccount -Account "work" -Key $script:KeyPath -Email "other@example.com" -NonInteractive } | Should -Throw "*already exists*"
+        $config = Get-Content (Join-Path $script:SshDir "config") -Raw
+        ([regex]::Matches($config, "(?m)^Host github-work\s*$")).Count | Should -Be 1
+        (Get-FileHash -LiteralPath $script:KeyPath -Algorithm SHA256).Hash | Should -Be $script:KeyHash
+    }
+
+    It "prints JSON for a non-interactive import" {
+        $json = & $script:PwshPath -NoProfile -File $script:CliPath import work --key $script:KeyPath --username octocat --email me@example.com --json --non-interactive 2>$null | Out-String
+        $LASTEXITCODE | Should -Be 0
+        $json = $json.Substring($json.IndexOf("{"))
+        $parsed = $json | ConvertFrom-Json
+        $parsed.account | Should -Be "work"
+        $parsed.username | Should -Be "octocat"
+        $parsed.imported | Should -BeTrue
+        $parsed.host_alias | Should -Be "github-work"
+    }
+
+    It "lists discovered keys with --scan --json" {
+        $json = & $script:PwshPath -NoProfile -File $script:CliPath import --scan --json 2>$null | Out-String
+        $LASTEXITCODE | Should -Be 0
+        $json | Should -Match "id_ed25519"
+    }
+
+    It "fails without --key when non-interactive" {
+        & $script:PwshPath -NoProfile -File $script:CliPath import work --non-interactive 2>$null | Out-Null
+        $LASTEXITCODE | Should -Not -Be 0
+    }
+}

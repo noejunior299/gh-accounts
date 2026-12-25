@@ -47,6 +47,7 @@ function Show-Help {
 
   COMMANDS
     create <name> <email>        Create a new GitHub SSH account
+    import <alias> [options]     Import an existing SSH key (never modifies the key)
     list                         List all configured accounts
     delete <name>                Delete an account and its keys
     update <name> --email <addr> Update account email
@@ -81,6 +82,8 @@ function Show-Help {
   EXAMPLES
     gh-accounts.ps1 create work work@company.com
     gh-accounts.ps1 create personal me@gmail.com
+    gh-accounts.ps1 import work --key ~/.ssh/id_ed25519 --username octocat --email me@example.com
+    gh-accounts.ps1 import --scan
     gh-accounts.ps1 list
     gh-accounts.ps1 test work
     gh-accounts.ps1 update work --email new@company.com
@@ -125,6 +128,49 @@ function Main {
                 exit 1
             }
             New-GhAccount -Account $remaining[0] -Email $remaining[1]
+        }
+
+        "import" {
+            $name = ""
+            $key = ""
+            $email = ""
+            $username = ""
+            $json = $false
+            $nonInteractive = $false
+            $scan = $false
+            $i = 0
+            while ($i -lt $remaining.Count) {
+                $arg = $remaining[$i]
+                switch -Regex ($arg) {
+                    '^--key$' {
+                        if ($i + 1 -ge $remaining.Count) { Write-Error "Missing value for --key"; exit 1 }
+                        $key = $remaining[$i + 1]; $i += 2; continue
+                    }
+                    '^--key=' { $key = $arg.Substring(6); $i++; continue }
+                    '^--email$' {
+                        if ($i + 1 -ge $remaining.Count) { Write-Error "Missing value for --email"; exit 1 }
+                        $email = $remaining[$i + 1]; $i += 2; continue
+                    }
+                    '^--email=' { $email = $arg.Substring(8); $i++; continue }
+                    '^--username$' {
+                        if ($i + 1 -ge $remaining.Count) { Write-Error "Missing value for --username"; exit 1 }
+                        $username = $remaining[$i + 1]; $i += 2; continue
+                    }
+                    '^--username=' { $username = $arg.Substring(11); $i++; continue }
+                    '^--json$' { $json = $true; $i++; continue }
+                    '^--non-interactive$' { $nonInteractive = $true; $i++; continue }
+                    '^--scan$' { $scan = $true; $i++; continue }
+                    '^-' { Write-Error "Unknown option: $arg"; exit 1 }
+                    default {
+                        if ([string]::IsNullOrEmpty($name)) { $name = $arg }
+                        else { Write-Error "Unexpected argument: $arg"; exit 1 }
+                        $i++
+                        continue
+                    }
+                }
+            }
+            if (-not $json) { Show-Banner }
+            Import-GhAccount -Account $name -Key $key -Email $email -Username $username -Json:$json -NonInteractive:$nonInteractive -Scan:$scan
         }
 
         { $_ -in "list", "ls" } {

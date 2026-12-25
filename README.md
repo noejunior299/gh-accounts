@@ -1,5 +1,9 @@
 # gh-accounts
 
+[![CI](https://github.com/noejunior299/gh-accounts/actions/workflows/ci.yml/badge.svg)](https://github.com/noejunior299/gh-accounts/actions/workflows/ci.yml)
+[![Latest Release](https://img.shields.io/github/v/release/noejunior299/gh-accounts)](https://github.com/noejunior299/gh-accounts/releases/latest)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 > Manage multiple GitHub SSH identities on Linux, macOS & Windows — securely, scalably, and without external dependencies.
 
 ---
@@ -15,6 +19,7 @@ When you work with multiple GitHub accounts (personal, work, freelance, open-sou
 ## Features
 
 - **Create** SSH key pairs and config entries in one command
+- **Import** existing SSH keys from `~/.ssh/` without modifying them
 - **List** all managed accounts with status indicators
 - **Delete** accounts and clean up keys + config
 - **Update** account email addresses
@@ -33,9 +38,25 @@ When you work with multiple GitHub accounts (personal, work, freelance, open-sou
 
 ## Installation
 
+### Homebrew (macOS & Linux)
+
+```bash
+brew install noejunior299/tap/gh-accounts
+```
+
+### Scoop (Windows)
+
+```powershell
+scoop bucket add noejunior299 https://github.com/noejunior299/scoop-bucket && scoop install gh-accounts
+```
+
+### winget (Windows)
+
+A winget package (`noejunior299.gh-accounts`) has been submitted and is pending review in [microsoft/winget-pkgs#517549](https://github.com/microsoft/winget-pkgs/pull/517549). It is not available from the winget repository until that pull request is merged.
+
 ### Linux & macOS
 
-#### From source (recommended)
+#### From source
 
 ```bash
 git clone https://github.com/noejunior299/gh-accounts.git
@@ -57,7 +78,7 @@ Remote installs download the pinned `v1.1.0` GitHub Release archive and verify i
 
 > Requires **PowerShell 5.1+** and **OpenSSH Client** (built-in on Windows 10 1809+).
 
-#### From source (recommended)
+#### From source
 
 ```powershell
 git clone https://github.com/noejunior299/gh-accounts.git
@@ -123,6 +144,16 @@ This will:
 3. Print the public key for you to add to GitHub
 
 > **Note:** Keys are no longer auto-loaded into the agent. Use `agent-load` to load a key on demand.
+
+### Import an existing key
+
+```bash
+gh-accounts import work --key ~/.ssh/id_ed25519 --username octocat --email me@example.com
+gh-accounts import --scan          # list existing ~/.ssh/id_* private keys
+gh-accounts import                 # interactive discovery when run in a terminal
+```
+
+Import registers the alias and points the SSH config `IdentityFile` at the existing private key. It never overwrites, moves, or deletes that key. Use `--non-interactive` to fail instead of prompting, and `--json` for machine-readable output.
 
 ### List accounts
 
@@ -259,6 +290,7 @@ gh-accounts/
 │   ├── agent-worktree.sh    # Per-agent Git worktree isolation (Bash)
 │   ├── backup.sh            # Backup and restore (Bash)
 │   ├── doctor.sh            # Diagnostic checks (Bash)
+│   ├── import.sh            # Import existing SSH keys (Bash)
 │   ├── GhAccounts.psm1      # PowerShell module (all functions)
 │   └── GhAccounts.psd1      # PowerShell module manifest
 ├── completions/             # Bash, Zsh, and Fish tab-completion
@@ -405,11 +437,14 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, lint, tests, and pull request 
 - [x] CI pipeline with ShellCheck, BATS (Linux/macOS), and PowerShell syntax checks (Windows)
 - [x] Automated GitHub Releases from `v*` tags, with archives and SHA256 checksums
 - [ ] `gh-accounts agent run` auto-detection via env vars (future sugar)
-- [ ] `gh-accounts import` — import existing SSH keys into management
+- [x] `gh-accounts import` — import existing SSH keys into management
 - [ ] `gh-accounts config` — interactive setup wizard
 - [ ] Optional GPG-signed key metadata
 - [x] Install completions and man page from `install.sh`
-- [ ] AUR / Homebrew / Scoop / winget packaging
+- [x] Homebrew packaging (`noejunior299/tap`)
+- [x] Scoop packaging (`noejunior299/scoop-bucket`)
+- [ ] winget packaging (submitted in [microsoft/winget-pkgs#517549](https://github.com/microsoft/winget-pkgs/pull/517549), pending review)
+- [ ] AUR packaging
 
 ---
 
