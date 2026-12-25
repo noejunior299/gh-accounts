@@ -1,13 +1,13 @@
 # typed: false
 # frozen_string_literal: true
 
-# Homebrew formula for gh-accounts v1.0.0.
-# The Unix tarball extracts to gh-accounts-1.0.0/; Homebrew strips that prefix.
+# Homebrew formula for gh-accounts v1.1.0.
+# The Unix tarball extracts to gh-accounts-1.1.0/; Homebrew strips that prefix.
 class GhAccounts < Formula
   desc "Manage multiple GitHub SSH identities"
   homepage "https://github.com/noejunior299/gh-accounts"
-  url "https://github.com/noejunior299/gh-accounts/releases/download/v1.0.0/gh-accounts-1.0.0-unix.tar.gz"
-  sha256 "8e4cb8f780260e01fe60552cfeb4fc148166eac928e6264325da5e0898329cd4"
+  url "https://github.com/noejunior299/gh-accounts/releases/download/v1.1.0/gh-accounts-1.1.0-unix.tar.gz"
+  sha256 "ecf53f3c9b3fe578b737c40fede7dec854c29c317242c83de26b50785290c418"
   license "MIT"
 
   depends_on "bash"

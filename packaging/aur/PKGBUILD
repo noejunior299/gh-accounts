@@ -1,6 +1,6 @@
 # Maintainer: Noé Idagi <noejunior299@users.noreply.github.com>
 pkgname=gh-accounts
-pkgver=1.0.0
+pkgver=1.1.0
 pkgrel=1
 pkgdesc="Manage multiple GitHub SSH identities"
 arch=('any')
@@ -8,7 +8,7 @@ url="https://github.com/noejunior299/gh-accounts"
 license=('MIT')
 depends=('bash' 'openssh' 'git')
 source=("${pkgname}-${pkgver}.tar.gz::https://github.com/noejunior299/gh-accounts/releases/download/v${pkgver}/gh-accounts-${pkgver}-unix.tar.gz")
-sha256sums=('8e4cb8f780260e01fe60552cfeb4fc148166eac928e6264325da5e0898329cd4')
+sha256sums=('ecf53f3c9b3fe578b737c40fede7dec854c29c317242c83de26b50785290c418')
 
 package() {
   cd "${srcdir}/gh-accounts-${pkgver}"
