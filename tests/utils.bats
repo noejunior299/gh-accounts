@@ -92,3 +92,32 @@ teardown() {
 @test "validate_email accepts a simple address" {
     validate_email "work@company.com"
 }
+
+@test "validate_account_name accepts dots in account names" {
+    validate_account_name "work.prod"
+}
+
+@test "regex_escape treats dots and other metacharacters as literals" {
+    local escaped
+    escaped="$(regex_escape "work.prod")"
+    [[ "${escaped}" == 'work\.prod' ]]
+    escaped="$(regex_escape 'a+b[c]')"
+    [[ "${escaped}" == 'a\+b\[c\]' ]]
+}
+
+@test "account_host_exists does not treat dots in aliases as regex wildcards" {
+    ensure_ssh_config >/dev/null
+    cat > "${GH_SSH_CONFIG}" <<'EOF'
+# gh-accounts :: workXprod <x@example.com>
+Host github-workXprod
+    HostName github.com
+    User git
+    IdentityFile ~/.ssh/github-workXprod
+    IdentitiesOnly yes
+EOF
+
+    run account_host_exists "work.prod"
+    [[ "${status}" -ne 0 ]]
+
+    account_host_exists "workXprod"
+}

@@ -63,3 +63,42 @@ teardown() {
     grep -q "chmod 600" "$BATS_TEST_DIRNAME/../lib/utils.sh"
     grep -q "set_key_permissions" "$BATS_TEST_DIRNAME/../lib/account.sh"
 }
+
+# ---------------------------------------------------------------------------
+# Account names containing regex metacharacters
+# ---------------------------------------------------------------------------
+@test "dotted account names survive add, list, get, set-default, and remove" {
+    account_create "workXprod" "x@example.com" >/dev/null
+    account_create "work.prod" "dot@example.com" >/dev/null
+
+    account_key_exists "work.prod"
+    account_key_exists "workXprod"
+    account_host_exists "work.prod"
+    account_host_exists "workXprod"
+
+    local listed
+    listed="$(config_list_accounts)"
+    echo "${listed}" | grep -q '^work.prod|'
+    echo "${listed}" | grep -q '^workXprod|'
+
+    run account_list
+    [[ "${status}" -eq 0 ]]
+    echo "${output}" | grep -q 'work.prod'
+    echo "${output}" | grep -q 'workXprod'
+
+    account_set_default "work.prod" >/dev/null
+    grep -qF "IdentityFile ${HOME}/.ssh/github-work.prod" "${GH_SSH_CONFIG}"
+    grep -qF "# gh-accounts :: workXprod " "${GH_SSH_CONFIG}"
+    grep -qF "Host github-workXprod" "${GH_SSH_CONFIG}"
+
+    # Remove only the dotted account; the lookalike name must remain intact.
+    config_remove_unified "work.prod" >/dev/null
+    rm -f "$(key_path_for "work.prod")" "$(key_path_for "work.prod").pub"
+
+    ! account_key_exists "work.prod"
+    ! account_host_exists "work.prod"
+    account_key_exists "workXprod"
+    account_host_exists "workXprod"
+    grep -qF "# gh-accounts :: workXprod " "${GH_SSH_CONFIG}"
+    ! grep -qF "# gh-accounts :: work.prod " "${GH_SSH_CONFIG}"
+}

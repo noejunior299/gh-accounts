@@ -58,3 +58,50 @@ teardown() {
 @test "create enables per-worktree config extension" {
     grep -q "extensions.worktreeConfig true" "$BATS_TEST_DIRNAME/../lib/agent-worktree.sh"
 }
+
+# ---------------------------------------------------------------------------
+# agent run --rm cleanup
+# ---------------------------------------------------------------------------
+_setup_agent_repo() {
+    AGENT_REPO="${TEST_HOME}/repo"
+    mkdir -p "${AGENT_REPO}"
+    git -C "${AGENT_REPO}" init -q
+    git -C "${AGENT_REPO}" config user.email "agent@example.com"
+    git -C "${AGENT_REPO}" config user.name "agent"
+    echo "init" > "${AGENT_REPO}/README"
+    git -C "${AGENT_REPO}" add README
+    git -C "${AGENT_REPO}" commit -q -m "init"
+}
+
+@test "agent run --rm removes the worktree after a successful command" {
+    _setup_agent_repo
+    agent_worktree_create "runner" "${AGENT_REPO}" >/dev/null
+    local wt
+    wt="$(agent_worktree_path "${AGENT_REPO}" "runner")"
+    [[ -d "${wt}" ]]
+
+    run agent_worktree_run "runner" "${AGENT_REPO}" --rm -- bash -c 'exit 0'
+    [[ "${status}" -eq 0 ]]
+    [[ ! -d "${wt}" ]]
+}
+
+@test "agent run --rm removes the worktree when the command exits 42 and returns 42" {
+    _setup_agent_repo
+    agent_worktree_create "runner" "${AGENT_REPO}" >/dev/null
+    local wt
+    wt="$(agent_worktree_path "${AGENT_REPO}" "runner")"
+    [[ -d "${wt}" ]]
+
+    # Invoke through a set -e wrapper so a failing command cannot skip cleanup.
+    run bash -c '
+        set -euo pipefail
+        cd "'"${BATS_TEST_DIRNAME}/.."'"
+        source lib/utils.sh
+        source lib/config.sh
+        source lib/agent-worktree.sh
+        agent_worktree_run runner "'"${AGENT_REPO}"'" --rm -- bash -c "exit 42"
+    '
+    [[ "${status}" -eq 42 ]]
+    [[ ! -d "${wt}" ]]
+    ! git -C "${AGENT_REPO}" worktree list --porcelain | grep -qF "${wt}"
+}

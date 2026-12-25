@@ -684,17 +684,25 @@ function Set-DefaultAccount {
 
     Ensure-SshConfig
 
-    # Remove any existing Host github.com block managed by gh-accounts
+    # Remove only the gh-accounts-managed default block. A manually written
+    # "Host github.com" stanza without the managed marker must be preserved.
     $content = Get-Content $script:GH_SSH_CONFIG
     $newContent = @()
     $skip = $false
     foreach ($line in $content) {
-        if ($line -match "^# gh-accounts :: default" -or $line.Trim() -eq "Host github.com") {
-            $skip = $true; continue
+        if (-not $skip -and $line.StartsWith("# gh-accounts :: default ")) {
+            $skip = $true
+            continue
         }
         if ($skip) {
-            if ($line.Trim() -eq '') { $skip = $false }
-            continue
+            if ($line.Trim() -eq '') {
+                $skip = $false
+                continue
+            }
+            if ($line.Trim() -eq "Host github.com" -or $line -match '^\s') {
+                continue
+            }
+            $skip = $false
         }
         $newContent += $line
     }
