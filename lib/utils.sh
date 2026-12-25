@@ -351,3 +351,43 @@ confirm() {
     read -r answer
     [[ "${answer}" =~ ^[Yy]$ ]]
 }
+
+# ---------------------------------------------------------------------------
+# JSON string escaping (pure Bash; no jq/python required)
+# Escapes \, ", and control characters for inclusion in a JSON string value.
+# Bytes 0x00-0x1F become the short forms \b \f \n \r \t or \u00XX.
+# UTF-8 bytes (>= 0x80) are emitted unchanged.
+# ---------------------------------------------------------------------------
+json_escape() {
+    local input="${1-}"
+    local output=""
+    local i char code
+    local LC_ALL=C
+
+    for (( i = 0; i < ${#input}; i++ )); do
+        char="${input:i:1}"
+        case "${char}" in
+            '"')  output+='\"' ;;
+            $'\\') output+='\\' ;;
+            $'\b') output+='\b' ;;
+            $'\f') output+='\f' ;;
+            $'\n') output+='\n' ;;
+            $'\r') output+='\r' ;;
+            $'\t') output+='\t' ;;
+            *)
+                printf -v code '%d' "'${char}"
+                if (( code < 0 )); then
+                    code=$((code + 256))
+                fi
+                if (( code < 32 )); then
+                    printf -v char '\\u%04x' "${code}"
+                    output+="${char}"
+                else
+                    output+="${char}"
+                fi
+                ;;
+        esac
+    done
+
+    printf '%s' "${output}"
+}

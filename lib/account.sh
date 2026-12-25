@@ -212,6 +212,14 @@ account_export_json() {
         local managed_bool="true"
         [[ "${managed}" != "yes" ]] && managed_bool="false"
 
+        local acct_json email_json alias_json kp_json pub_json mode_json
+        acct_json="$(json_escape "${acct}")"
+        email_json="$(json_escape "${email}")"
+        alias_json="$(json_escape "${alias}")"
+        kp_json="$(json_escape "${kp}")"
+        pub_json="$(json_escape "${pub_key}")"
+        mode_json="$(json_escape "${mode}")"
+
         if [[ ${first} -eq 0 ]]; then
             echo ","
         fi
@@ -219,13 +227,13 @@ account_export_json() {
 
         cat <<ENTRY
   {
-    "account": "${acct}",
-    "email": "${email}",
-    "host_alias": "${alias}",
-    "key_path": "${kp}",
+    "account": "${acct_json}",
+    "email": "${email_json}",
+    "host_alias": "${alias_json}",
+    "key_path": "${kp_json}",
     "key_exists": ${key_exists},
-    "public_key": "${pub_key}",
-    "mode": "${mode}",
+    "public_key": "${pub_json}",
+    "mode": "${mode_json}",
     "managed": ${managed_bool}
   }
 ENTRY

@@ -121,3 +121,31 @@ EOF
 
     account_host_exists "workXprod"
 }
+
+# ---------------------------------------------------------------------------
+# JSON escaping
+# ---------------------------------------------------------------------------
+@test "json_escape leaves plain text unchanged" {
+    [[ "$(json_escape 'work@example.com')" == 'work@example.com' ]]
+}
+
+@test "json_escape escapes quotes, backslashes, and whitespace controls" {
+    local escaped
+    escaped="$(json_escape $'say "hi"\\path\tline\n')"
+    [[ "${escaped}" == 'say \"hi\"\\path\tline\n' ]]
+}
+
+@test "json_escape encodes remaining control bytes as \\u00XX" {
+    local escaped decoded
+    escaped="$(json_escape $'a\x01b\x1fc')"
+    [[ "${escaped}" == 'a\u0001b\u001fc' ]]
+    decoded="$(python3 -c 'import json,sys; print(json.loads("\"" + sys.argv[1] + "\""), end="")' "${escaped}")"
+    [[ "${decoded}" == $'a\x01b\x1fc' ]]
+}
+
+@test "json_escape output is valid inside a JSON string" {
+    local raw escaped
+    raw=$'quote:" slash:\\ backspace:\b formfeed:\f'
+    escaped="$(json_escape "${raw}")"
+    python3 -c 'import json,sys; json.loads("\"" + sys.argv[1] + "\"")' "${escaped}"
+}
