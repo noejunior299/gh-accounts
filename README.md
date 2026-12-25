@@ -43,6 +43,8 @@ cd gh-accounts
 sudo bash install.sh
 ```
 
+The installer copies the CLI, libraries, bash/fish completions, and the man page under `/usr/local`.
+
 #### One-liner (remote)
 
 ```bash
@@ -399,7 +401,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, lint, tests, and pull request 
 - [ ] `gh-accounts import` — import existing SSH keys into management
 - [ ] `gh-accounts config` — interactive setup wizard
 - [ ] Optional GPG-signed key metadata
-- [ ] Install completions and man page from `install.sh`
+- [x] Install completions and man page from `install.sh`
 - [ ] AUR / Homebrew / Scoop / winget packaging
 
 ---

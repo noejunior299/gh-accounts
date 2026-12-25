@@ -1,13 +1,18 @@
 #!/usr/bin/env bash
 # =============================================================================
 # gh-accounts :: uninstall.sh
-# Remove gh-accounts from the system.
+# Remove gh-accounts from ${PREFIX}. Defaults to /usr/local.
 # =============================================================================
 
 set -euo pipefail
 
-readonly INSTALL_BIN="/usr/local/bin/gh-accounts"
-readonly INSTALL_SHARE="/usr/local/share/gh-accounts"
+PREFIX="${PREFIX:-/usr/local}"
+INSTALL_BIN="${PREFIX}/bin/gh-accounts"
+INSTALL_SHARE="${PREFIX}/share/gh-accounts"
+INSTALL_MAN="${PREFIX}/share/man/man1/gh-accounts.1"
+INSTALL_BASH_COMPLETION="${PREFIX}/share/bash-completion/completions/gh-accounts"
+INSTALL_FISH_COMPLETION="${PREFIX}/share/fish/vendor_completions.d/gh-accounts.fish"
+INSTALL_ZSH_COMPLETION="${PREFIX}/share/zsh/site-functions/_gh-accounts"
 
 # Colors
 if [[ -t 1 ]]; then
@@ -27,6 +32,16 @@ warn()    { echo -e "${CLR_YELLOW}[warn]${CLR_RESET}    $*"; }
 error()   { echo -e "${CLR_RED}[error]${CLR_RESET}   $*" >&2; }
 die()     { error "$@"; exit 1; }
 
+remove_if_present() {
+    local path="${1}"
+    if [[ -e "${path}" || -L "${path}" ]]; then
+        rm -rf "${path}"
+        info "Removed ${path}"
+        return 0
+    fi
+    return 1
+}
+
 main() {
     echo -e "${CLR_CYAN}"
     cat << 'EOF'
@@ -40,21 +55,33 @@ EOF
     echo -e "  ${CLR_BOLD}Uninstaller${CLR_RESET}"
     echo ""
 
-    if [[ "${EUID}" -ne 0 ]]; then
+    if [[ "${PREFIX}" == "/usr/local" || "${PREFIX}" == "/usr" ]] && [[ "${EUID}" -ne 0 ]]; then
         die "Please run as root: sudo bash uninstall.sh"
     fi
 
     local removed=0
 
-    if [[ -f "${INSTALL_BIN}" ]]; then
-        rm -f "${INSTALL_BIN}"
-        info "Removed ${INSTALL_BIN}"
+    if remove_if_present "${INSTALL_BIN}"; then
         removed=1
     fi
 
-    if [[ -d "${INSTALL_SHARE}" ]]; then
-        rm -rf "${INSTALL_SHARE}"
-        info "Removed ${INSTALL_SHARE}"
+    if remove_if_present "${INSTALL_SHARE}"; then
+        removed=1
+    fi
+
+    if remove_if_present "${INSTALL_MAN}"; then
+        removed=1
+    fi
+
+    if remove_if_present "${INSTALL_BASH_COMPLETION}"; then
+        removed=1
+    fi
+
+    if remove_if_present "${INSTALL_FISH_COMPLETION}"; then
+        removed=1
+    fi
+
+    if remove_if_present "${INSTALL_ZSH_COMPLETION}"; then
         removed=1
     fi
 
