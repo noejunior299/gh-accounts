@@ -245,3 +245,61 @@ Describe "Windows agent subcommands" {
         $output | Should -Match "agent destroy"
     }
 }
+
+Describe "Windows native launcher" {
+    BeforeAll {
+        $script:LauncherPath = Join-Path $script:RepoRoot "bin/gh-accounts.exe"
+    }
+
+    It "ships the launcher source and build script" {
+        Join-Path $script:RepoRoot "src/windows-launcher/gh-accounts.c" | Should -Exist
+        Join-Path $script:RepoRoot "scripts/build-windows-launcher.sh" | Should -Exist
+        Join-Path $script:RepoRoot "bin/gh-accounts.cmd" | Should -Exist
+    }
+
+    It "prints the version through gh-accounts.exe" {
+        if (-not (Test-Path $script:LauncherPath)) {
+            Set-ItResult -Skipped -Because "bin/gh-accounts.exe is built by CI"
+            return
+        }
+        $version = (Get-Content (Join-Path $script:RepoRoot "VERSION") -Raw).Trim()
+        $output = & $script:LauncherPath version 2>&1 | Out-String
+        $LASTEXITCODE | Should -Be 0
+        $output | Should -Match ([regex]::Escape("gh-accounts v$version"))
+    }
+
+    It "matches the PowerShell CLI output" {
+        if (-not (Test-Path $script:LauncherPath)) {
+            Set-ItResult -Skipped -Because "bin/gh-accounts.exe is built by CI"
+            return
+        }
+        $viaExe = (& $script:LauncherPath help 2>&1 | Out-String).Trim()
+        $viaPs1 = (& $script:PwshPath -NoProfile -File $script:CliPath help 2>&1 | Out-String).Trim()
+        $viaExe | Should -Be $viaPs1
+    }
+
+    It "returns the exit code of the PowerShell CLI" {
+        if (-not (Test-Path $script:LauncherPath)) {
+            Set-ItResult -Skipped -Because "bin/gh-accounts.exe is built by CI"
+            return
+        }
+        & $script:LauncherPath definitely-not-a-command 2>&1 | Out-Null
+        $exeCode = $LASTEXITCODE
+        & $script:PwshPath -NoProfile -File $script:CliPath definitely-not-a-command 2>&1 | Out-Null
+        $psCode = $LASTEXITCODE
+        $exeCode | Should -Not -Be 0
+        $exeCode | Should -Be $psCode
+    }
+
+    It "runs gh-accounts.cmd through cmd.exe" {
+        if (-not (Test-Path $script:LauncherPath)) {
+            Set-ItResult -Skipped -Because "bin/gh-accounts.exe is built by CI"
+            return
+        }
+        $cmdPath = Join-Path $script:RepoRoot "bin/gh-accounts.cmd"
+        $quoted = '"' + $cmdPath + '" version'
+        $output = & cmd.exe /c $quoted 2>&1 | Out-String
+        $LASTEXITCODE | Should -Be 0
+        $output | Should -Match "gh-accounts v"
+    }
+}

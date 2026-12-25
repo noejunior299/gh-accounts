@@ -57,6 +57,14 @@ jobs:
         run: |
           bash -c 'source lib/utils.sh && source lib/config.sh && source lib/account.sh && source lib/agent.sh && source lib/agent-worktree.sh && source lib/backup.sh && source lib/doctor.sh'
 
+      - name: Install mingw-w64 (Windows launcher cross-compiler)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y mingw-w64
+
+      - name: Install mingw-w64 (Windows launcher cross-compiler)
+        if: runner.os == 'macOS'
+        run: brew install mingw-w64
+
       - name: Verify installer syntax
         run: |
           bash -n install.sh
@@ -66,12 +74,45 @@ jobs:
       - name: Run BATS tests
         run: make test
 
-  windows:
-    name: PowerShell syntax
-    runs-on: windows-latest
+  windows-launcher:
+    name: Windows launcher
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Install mingw-w64
+        run: sudo apt-get update && sudo apt-get install -y mingw-w64
+
+      - name: Cross-compile gh-accounts.exe
+        run: bash scripts/build-windows-launcher.sh bin/gh-accounts.exe
+
+      - name: Verify PE32+ x86-64 executable
+        run: |
+          file bin/gh-accounts.exe
+          file bin/gh-accounts.exe | grep -F 'PE32+'
+          file bin/gh-accounts.exe | grep -F 'x86-64'
+
+      - name: Upload launcher
+        uses: actions/upload-artifact@v4
+        with:
+          name: gh-accounts-exe
+          path: bin/gh-accounts.exe
+          if-no-files-found: error
+
+  windows:
+    name: PowerShell syntax
+    runs-on: windows-latest
+    needs: [windows-launcher]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download Windows launcher
+        uses: actions/download-artifact@v4
+        with:
+          name: gh-accounts-exe
+          path: bin
 
       - name: Parse PowerShell scripts and module
         shell: pwsh
