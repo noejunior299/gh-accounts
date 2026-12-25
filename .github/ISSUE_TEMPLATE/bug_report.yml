@@ -1,0 +1,66 @@
+name: Bug report
+description: Report a problem with gh-accounts
+title: "bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for filing a bug. Do **not** paste private keys, passphrases, or a full `~/.ssh` directory.
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Describe the bug and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Reproduction steps
+      description: Exact commands and the smallest setup that shows the problem.
+      placeholder: |
+        1. gh-accounts create work work@company.com
+        2. gh-accounts list
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Linux
+        - macOS
+        - Windows
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: gh-accounts version
+      description: Output of `gh-accounts version`
+      placeholder: gh-accounts v1.0.0
+    validations:
+      required: true
+  - type: input
+    id: shell
+    attributes:
+      label: Shell / PowerShell version
+      placeholder: bash 5.2, zsh 5.9, PowerShell 5.1, ...
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or doctor output
+      description: Paste `gh-accounts doctor` or command output. Redact emails if needed. Never paste private keys.
+      render: shell
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues and this is not a duplicate.
+          required: true
+        - label: I can reproduce this on the latest main or the latest release.
+          required: false

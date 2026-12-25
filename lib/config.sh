@@ -2,6 +2,10 @@
 # gh-accounts :: config.sh — SSH config management (unified + split mode)
 set -euo pipefail
 
+_GH_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=utils.sh
+source "${_GH_LIB_DIR}/utils.sh"
+
 build_host_block() {
     local account="${1}" email="${2}"
     local alias kp

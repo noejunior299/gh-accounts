@@ -2,6 +2,10 @@
 # gh-accounts :: account.sh — Account lifecycle (create, delete, update, switch, test, list, export)
 set -euo pipefail
 
+_GH_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=utils.sh
+source "${_GH_LIB_DIR}/utils.sh"
+
 account_create() {
     local account="${1}"
     local email="${2}"
@@ -142,10 +146,10 @@ account_test() {
     local output
     output="$(ssh -T "git@${alias}" 2>&1)" || true
 
-    if echo "${output}" | grep -qi "successfully authenticated"; then
+    if grep -qi "successfully authenticated" <<< "${output}"; then
         log_success "Authentication successful!"
         echo "  ${output}"
-    elif echo "${output}" | grep -qi "permission denied"; then
+    elif grep -qi "permission denied" <<< "${output}"; then
         log_error "Authentication failed. Ensure the public key is added to GitHub."
         echo "  ${output}"
     else

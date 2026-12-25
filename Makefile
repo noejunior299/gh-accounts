@@ -1,4 +1,4 @@
-.PHONY: help install uninstall test lint check doctor clean dev-setup
+.PHONY: help install uninstall test lint check doctor clean dev-setup package
 
 VERSION := $(shell cat VERSION)
 
@@ -13,6 +13,7 @@ help:
 	@echo "  make test             Run BATS test suite"
 	@echo "  make lint             Run ShellCheck linting"
 	@echo "  make check            Run lint + test"
+	@echo "  make package          Build release archives in dist/"
 	@echo ""
 	@echo "Setup:"
 	@echo "  make dev-setup        Install dev dependencies"
@@ -30,9 +31,12 @@ test:
 	bats tests/*.bats
 
 lint:
-	shellcheck -x bin/* lib/*.sh install.sh uninstall.sh
+	shellcheck -S warning -x -P SCRIPTDIR -P lib bin/gh-accounts lib/*.sh install.sh uninstall.sh
 
 check: lint test
+
+package:
+	bash scripts/package-release.sh
 
 doctor:
 	bash bin/gh-accounts doctor

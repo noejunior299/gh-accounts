@@ -17,6 +17,7 @@ gh-accounts/
 │   ├── backup.sh                  # Backup and restore functionality
 │   └── doctor.sh                  # Diagnostic checks
 ├── tests/
+│   ├── helpers.bash               # Shared BATS helpers
 │   ├── utils.bats                 # Tests for utils.sh
 │   ├── config.bats                # Tests for config.sh
 │   ├── account.bats               # Tests for account.sh
@@ -87,14 +88,14 @@ bats tests/utils.bats -f "version"
 ### Run ShellCheck linting
 
 ```bash
-# Check all shell scripts
-shellcheck -x bin/* lib/*.sh install.sh uninstall.sh
+# Check all shell scripts (same as `make lint`; respects .shellcheckrc)
+shellcheck -S warning -x -P SCRIPTDIR -P lib bin/gh-accounts lib/*.sh install.sh uninstall.sh
 
-# With relaxed strictness (warning level)
-shellcheck -S warning -x bin/* lib/*.sh install.sh uninstall.sh
+# Optional checks, including info-level hints
+shellcheck -o all -x -P SCRIPTDIR -P lib bin/gh-accounts lib/*.sh install.sh uninstall.sh
 
 # Check specific file
-shellcheck lib/account.sh
+shellcheck -S warning -x -P lib lib/account.sh
 ```
 
 ### Verify library imports
@@ -121,21 +122,21 @@ docker run -it ubuntu:latest bash -c "
 
 ## Continuous Integration
 
-The GitHub Actions pipeline (`.github/workflows/ci.yml`) has been removed. Linting and tests are run locally during development:
+GitHub Actions runs on pushes to `main` and on pull requests (`.github/workflows/ci.yml`):
 
-### Jobs
+1. **Lint** — ShellCheck on Linux and macOS (`make lint`, respects `.shellcheckrc`)
+2. **Test** — BATS on Linux and macOS (`make test`), plus library sourcing and installer syntax
+3. **Windows** — PowerShell parser checks for `.ps1` / `.psm1` / `.psd1`, module manifest validation, and module import
 
-1. **Lint** — ShellCheck validation
-2. **Test** — BATS test suite (multiple bash versions)
-3. **Install** — Verify installation script syntax and library loading
-4. **Security** — Check for hardcoded secrets
-5. **Coverage** — Code metrics and file listing
+Tagged releases (`v*`) are packaged by `.github/workflows/release.yml`. See [RELEASE.md](RELEASE.md).
 
-Run these locally with:
+Run the same lint and test commands locally with:
 
 ```bash
-shellcheck -x bin/* lib/*.sh install.sh uninstall.sh
-bats tests/*.bats
+make lint
+make test
+# or
+make check
 ```
 
 ## Code Style Guidelines
@@ -277,12 +278,6 @@ managed by gh-accounts.
 Closes #15"
 ```
 
-Always include the co-authored trailer:
-
-```
-Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
-```
-
 ## Troubleshooting
 
 ### Test failures
@@ -304,7 +299,7 @@ If ShellCheck reports issues:
 
 ### CI failures
 
-CI is currently disabled (workflow removed). If re-added, check the GitHub Actions output at: https://github.com/noejunior299/gh-accounts/actions
+Check the GitHub Actions output at: https://github.com/noejunior299/gh-accounts/actions
 
 Common issues:
 

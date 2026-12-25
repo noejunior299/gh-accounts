@@ -5,10 +5,16 @@
 # =============================================================================
 
 setup() {
+    load helpers
+    isolate_home
     source lib/utils.sh
     source lib/config.sh
     source lib/account.sh
     source lib/agent-worktree.sh
+}
+
+teardown() {
+    [[ -n "${TEST_HOME:-}" && -d "${TEST_HOME}" ]] && rm -rf "${TEST_HOME}"
 }
 
 # ---------------------------------------------------------------------------

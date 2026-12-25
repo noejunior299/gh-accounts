@@ -252,6 +252,9 @@ gh-accounts/
 │   ├── doctor.sh            # Diagnostic checks (Bash)
 │   ├── GhAccounts.psm1      # PowerShell module (all functions)
 │   └── GhAccounts.psd1      # PowerShell module manifest
+├── completions/             # Bash and Fish tab-completion
+├── man/gh-accounts.1        # Man page
+├── tests/                   # BATS test suite
 ├── install.sh               # System-wide installer (Linux/macOS)
 ├── uninstall.sh             # Clean uninstaller (Linux/macOS)
 ├── install.ps1              # System-wide installer (Windows)
@@ -360,10 +363,13 @@ Loading multiple SSH keys into `ssh-agent` globally causes **agent pollution** �
 
 ## Contributing
 
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, lint, tests, and pull request guidelines. Development details live in [DEVELOPMENT.md](DEVELOPMENT.md). Release steps are in [RELEASE.md](RELEASE.md).
+
 1. Fork the repository
 2. Create a feature branch (`git checkout -b feature/my-feature`)
-3. Commit with clear messages
-4. Open a Pull Request against `main`
+3. Run `make check` (ShellCheck + BATS)
+4. Commit with clear messages
+5. Open a Pull Request against `main`
 
 ### Guidelines
 
@@ -382,14 +388,19 @@ Loading multiple SSH keys into `ssh-agent` globally causes **agent pollution** �
 - [x] `gh-accounts set-default <name>` — set an account as the default for `github.com` (no prefix needed for clones)
 - [x] `gh-accounts agent-*` / `harden` — SSH agent management and pollution prevention
 - [x] `gh-accounts agent create|list|run|destroy` — per-agent Git worktree isolation
+- [x] Native Windows support via PowerShell + OpenSSH
+- [x] Installers for Linux/macOS (`install.sh`) and Windows (`install.ps1`)
+- [x] Shell completions for bash and fish
+- [x] Man page (`man/gh-accounts.1`)
+- [x] BATS test suite and ShellCheck linting
+- [x] CI pipeline with ShellCheck, BATS (Linux/macOS), and PowerShell syntax checks (Windows)
+- [x] Automated GitHub Releases from `v*` tags, with archives and SHA256 checksums
 - [ ] `gh-accounts agent run` auto-detection via env vars (future sugar)
 - [ ] `gh-accounts import` — import existing SSH keys into management
 - [ ] `gh-accounts config` — interactive setup wizard
-- [ ] Shell completions for bash and fish
-- [ ] Man page generation
 - [ ] Optional GPG-signed key metadata
-- [ ] CI/CD pipeline with ShellCheck and BATS tests
-- [ ] AUR / PPA / Snap packaging
+- [ ] Install completions and man page from `install.sh`
+- [ ] AUR / Homebrew / Scoop / winget packaging
 
 ---
 

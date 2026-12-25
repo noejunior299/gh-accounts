@@ -2,6 +2,7 @@
 gh-accounts-backups/
 *.backup
 *.tar.gz
+dist/
 
 # SSH keys and configs (development/testing)
 .ssh/

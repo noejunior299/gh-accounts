@@ -10,6 +10,10 @@
 
 set -euo pipefail
 
+_GH_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=utils.sh
+source "${_GH_LIB_DIR}/utils.sh"
+
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
@@ -205,7 +209,7 @@ agent_worktree_run() {
         git -C "${repo}" worktree remove --force "${wt}"
         log_success "Removed worktree '${agent}' after run."
     fi
-    return ${status}
+    return "${status}"
 }
 
 # ---------------------------------------------------------------------------
