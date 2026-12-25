@@ -25,6 +25,10 @@
         'Get-AgentStatus', 'Get-GitHubKeyCount',
         'Add-AgentKey', 'Clear-Agent', 'Reset-Agent',
         'Set-HardenConfig',
+        'Get-AgentWorktreePath', 'Resolve-AgentRepo',
+        'New-AgentWorktree', 'Get-AgentWorktreeList',
+        'Invoke-AgentWorktreeRun', 'Remove-AgentWorktree',
+        'Show-AgentHelp',
         'Backup-Create', 'Backup-CreateAuto',
         'Get-BackupList', 'Restore-Backup',
         'Invoke-Doctor'

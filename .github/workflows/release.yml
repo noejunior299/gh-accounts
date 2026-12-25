@@ -6,12 +6,147 @@ on:
       - 'v*'
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
+  lint:
+    name: ShellCheck (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install ShellCheck (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y shellcheck
+
+      - name: Install ShellCheck (macOS)
+        if: runner.os == 'macOS'
+        run: brew install shellcheck
+
+      - name: Run ShellCheck
+        run: make lint
+
+  test:
+    name: BATS (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install BATS and Bash (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y bats
+
+      - name: Install BATS and Bash (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install bash bats-core
+          echo "/opt/homebrew/bin" >> "${GITHUB_PATH}"
+          echo "/usr/local/bin" >> "${GITHUB_PATH}"
+
+      - name: Verify library imports
+        run: |
+          bash -c 'source lib/utils.sh && source lib/config.sh && source lib/account.sh && source lib/agent.sh && source lib/agent-worktree.sh && source lib/backup.sh && source lib/doctor.sh'
+
+      - name: Verify installer syntax
+        run: |
+          bash -n install.sh
+          bash -n uninstall.sh
+          bash -n bin/gh-accounts
+
+      - name: Run BATS tests
+        run: make test
+
+  windows:
+    name: PowerShell syntax
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Parse PowerShell scripts and module
+        shell: pwsh
+        run: |
+          $files = @(
+            'bin/gh-accounts.ps1',
+            'lib/GhAccounts.psm1',
+            'lib/GhAccounts.psd1',
+            'install.ps1',
+            'uninstall.ps1',
+            'tests/GhAccounts.Tests.ps1'
+          )
+
+          $failed = $false
+          foreach ($file in $files) {
+            $tokens = $null
+            $errors = $null
+            $path = (Resolve-Path $file).Path
+            [void][System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errors)
+            if ($errors -and $errors.Count -gt 0) {
+              $failed = $true
+              foreach ($err in $errors) {
+                Write-Host "::error file=$file::$($err.Message)"
+              }
+            } else {
+              Write-Host "Parsed $file"
+            }
+          }
+
+          if ($failed) {
+            exit 1
+          }
+
+          $manifest = Test-ModuleManifest -Path 'lib/GhAccounts.psd1'
+          Write-Host "Module manifest OK: $($manifest.Name) $($manifest.Version)"
+
+          Import-Module (Resolve-Path 'lib/GhAccounts.psm1') -Force -DisableNameChecking
+          $commands = Get-Command -Module GhAccounts
+          if (-not $commands) {
+            throw 'GhAccounts module imported but exported no commands.'
+          }
+          Write-Host "Imported GhAccounts with $($commands.Count) commands."
+
+      - name: Install Pester 5
+        shell: pwsh
+        run: |
+          $ProgressPreference = 'SilentlyContinue'
+          if (-not (Get-PackageProvider -Name NuGet -ErrorAction SilentlyContinue)) {
+            Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Force | Out-Null
+          }
+          Install-Module -Name Pester -MinimumVersion 5.0.0 -MaximumVersion 5.99.99 -Force -SkipPublisherCheck -Scope CurrentUser -AllowClobber
+          Import-Module Pester -MinimumVersion 5.0.0 -MaximumVersion 5.99.99 -Force
+          $pester = Get-Module Pester
+          if (-not $pester -or $pester.Version.Major -ne 5) {
+            throw "Pester 5 is required, found $($pester.Version)"
+          }
+          Write-Host "Using Pester $($pester.Version)"
+
+      - name: Run Pester tests
+        shell: pwsh
+        run: |
+          Import-Module Pester -MinimumVersion 5.0.0 -MaximumVersion 5.99.99 -Force
+          $config = New-PesterConfiguration
+          $config.Run.Path = 'tests/GhAccounts.Tests.ps1'
+          $config.Run.Exit = $true
+          $config.Output.Verbosity = 'Detailed'
+          $config.TestResult.Enabled = $false
+          Invoke-Pester -Configuration $config
+
   release:
     name: Package and publish GitHub Release
+    needs: [lint, test, windows]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4

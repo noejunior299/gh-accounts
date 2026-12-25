@@ -102,3 +102,56 @@ teardown() {
     grep -qF "# gh-accounts :: workXprod " "${GH_SSH_CONFIG}"
     ! grep -qF "# gh-accounts :: work.prod " "${GH_SSH_CONFIG}"
 }
+
+# ---------------------------------------------------------------------------
+# JSON export escaping
+# ---------------------------------------------------------------------------
+@test "account_export_json returns an empty array when no accounts exist" {
+    run account_export_json
+    [[ "${status}" -eq 0 ]]
+    [[ "${output}" == "[]" ]]
+    python3 -c 'import json,sys; json.loads(sys.argv[1])' "${output}"
+}
+
+@test "account_export_json escapes quotes, backslashes, and special characters" {
+    account_create "work" "work@example.com" >/dev/null
+
+    # Inject JSON-sensitive characters into exported string fields.
+    local weird_email='dev+"ops"\team@example.com'
+    local kp tmp
+    kp="$(key_path_for "work")"
+    tmp="$(mktemp)"
+    while IFS= read -r line || [[ -n "${line}" ]]; do
+        if [[ "${line}" == "# gh-accounts :: work <"* ]]; then
+            printf '%s\n' "# gh-accounts :: work <${weird_email}>"
+        else
+            printf '%s\n' "${line}"
+        fi
+    done < "${GH_SSH_CONFIG}" > "${tmp}"
+    mv "${tmp}" "${GH_SSH_CONFIG}"
+    printf 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial %s\n' "${weird_email}" > "${kp}.pub"
+
+    local exported
+    exported="$(account_export_json)"
+
+    python3 - "${exported}" "${weird_email}" <<'PY'
+import json, sys
+payload = json.loads(sys.argv[1])
+assert isinstance(payload, list) and len(payload) == 1
+entry = payload[0]
+assert entry["account"] == "work"
+assert entry["email"] == sys.argv[2]
+assert '"' in entry["email"]
+assert "\\" in entry["email"]
+assert '"' in entry["public_key"]
+assert "\\" in entry["public_key"]
+assert entry["key_exists"] is True
+PY
+}
+
+@test "account_export_json emits valid JSON for ordinary account fields" {
+    account_create "personal" "me@example.com" >/dev/null
+    local exported
+    exported="$(account_export_json)"
+    python3 -c 'import json,sys; data=json.loads(sys.argv[1]); assert data[0]["account"]=="personal"' "${exported}"
+}

@@ -194,6 +194,8 @@ gh-accounts agent destroy work                    # remove the worktree
 
 Worktrees live in a sibling directory (`../<repo>--<agent>`) using native `git worktree`, and identity is isolated per worktree via `git config --worktree` — the main repo and its identity stay untouched. `agent run --rm` removes the worktree automatically when the command finishes.
 
+On Windows the same surface is available as `gh-accounts agent status|load|clean|reset|harden|create|list|run|destroy|help`, including `agent run --rm`.
+
 ### Split mode
 
 ```bash

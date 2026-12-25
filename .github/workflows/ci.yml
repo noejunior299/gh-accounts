@@ -81,7 +81,8 @@ jobs:
             'lib/GhAccounts.psm1',
             'lib/GhAccounts.psd1',
             'install.ps1',
-            'uninstall.ps1'
+            'uninstall.ps1',
+            'tests/GhAccounts.Tests.ps1'
           )
 
           $failed = $false
@@ -113,3 +114,29 @@ jobs:
             throw 'GhAccounts module imported but exported no commands.'
           }
           Write-Host "Imported GhAccounts with $($commands.Count) commands."
+
+      - name: Install Pester 5
+        shell: pwsh
+        run: |
+          $ProgressPreference = 'SilentlyContinue'
+          if (-not (Get-PackageProvider -Name NuGet -ErrorAction SilentlyContinue)) {
+            Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Force | Out-Null
+          }
+          Install-Module -Name Pester -MinimumVersion 5.0.0 -MaximumVersion 5.99.99 -Force -SkipPublisherCheck -Scope CurrentUser -AllowClobber
+          Import-Module Pester -MinimumVersion 5.0.0 -MaximumVersion 5.99.99 -Force
+          $pester = Get-Module Pester
+          if (-not $pester -or $pester.Version.Major -ne 5) {
+            throw "Pester 5 is required, found $($pester.Version)"
+          }
+          Write-Host "Using Pester $($pester.Version)"
+
+      - name: Run Pester tests
+        shell: pwsh
+        run: |
+          Import-Module Pester -MinimumVersion 5.0.0 -MaximumVersion 5.99.99 -Force
+          $config = New-PesterConfiguration
+          $config.Run.Path = 'tests/GhAccounts.Tests.ps1'
+          $config.Run.Exit = $true
+          $config.Output.Verbosity = 'Detailed'
+          $config.TestResult.Enabled = $false
+          Invoke-Pester -Configuration $config
