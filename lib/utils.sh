@@ -113,6 +113,28 @@ validate_email() {
     fi
 }
 
+# Escape a string so it can be interpolated into a POSIX regex as a literal.
+# Account names may contain '.' (and historically other regex metacharacters),
+# which must never be treated as wildcards when matching SSH config blocks.
+regex_escape() {
+    local s="${1-}"
+    local out=""
+    local c
+    local i
+    for (( i = 0; i < ${#s}; i++ )); do
+        c="${s:i:1}"
+        case "${c}" in
+            '\'|'.'|'['|']'|'^'|'$'|'*'|'+'|'?'|'('|')'|'{'|'}'|'|')
+                out+="\\${c}"
+                ;;
+            *)
+                out+="${c}"
+                ;;
+        esac
+    done
+    printf '%s' "${out}"
+}
+
 # ---------------------------------------------------------------------------
 # SSH directory & permissions
 # ---------------------------------------------------------------------------
@@ -189,8 +211,9 @@ account_host_exists() {
     local account="${1}"
     local alias
     alias="$(host_alias_for "${account}")"
-    # Check unified config
-    if [[ -f "${GH_SSH_CONFIG}" ]] && grep -q "^Host ${alias}$" "${GH_SSH_CONFIG}" 2>/dev/null; then
+    # Check unified config with a literal whole-line match so aliases such as
+    # github-work.prod never match github-workXprod.
+    if [[ -f "${GH_SSH_CONFIG}" ]] && grep -qxF "Host ${alias}" "${GH_SSH_CONFIG}" 2>/dev/null; then
         return 0
     fi
     # Check split config
@@ -217,7 +240,7 @@ ensure_ssh_agent() {
 # Split-mode detection
 # ---------------------------------------------------------------------------
 is_split_mode_enabled() {
-    if [[ -f "${GH_SSH_CONFIG}" ]] && grep -q "^Include ${GH_SPLIT_DIR}/\*" "${GH_SSH_CONFIG}" 2>/dev/null; then
+    if [[ -f "${GH_SSH_CONFIG}" ]] && grep -qF "Include ${GH_SPLIT_DIR}/*" "${GH_SSH_CONFIG}" 2>/dev/null; then
         return 0
     fi
     return 1

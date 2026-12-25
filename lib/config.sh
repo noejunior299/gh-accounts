@@ -41,13 +41,44 @@ config_add_split() {
     log_info "Created split config ${split_file}."
 }
 
+# True when FILE contains a managed marker for ACCOUNT (literal prefix match).
+config_has_account_marker() {
+    local account="${1}" file="${2}"
+    local prefix="# gh-accounts :: ${account} "
+    [[ -f "${file}" ]] || return 1
+    awk -v prefix="${prefix}" '
+        index($0, prefix) == 1 { found = 1; exit }
+        END { exit found ? 0 : 1 }
+    ' "${file}"
+}
+
 config_remove_unified() {
     local account="${1}"
     [[ ! -f "${GH_SSH_CONFIG}" ]] && return 0
-    local tmp_file
+    local tmp_file prefix skip=0
     tmp_file="$(mktemp)"
-    sed -n '/^# gh-accounts :: '"${account}"' /,/^$/{ d }; p' "${GH_SSH_CONFIG}" > "${tmp_file}"
-    sed -i -e :a -e '/^\n*$/{$d;N;ba' -e '}' "${tmp_file}" 2>/dev/null || true
+    prefix="# gh-accounts :: ${account} "
+    while IFS= read -r line || [[ -n "${line}" ]]; do
+        if [[ "${skip}" -eq 0 && "${line}" == "${prefix}"* ]]; then
+            skip=1
+            continue
+        fi
+        if [[ "${skip}" -eq 1 ]]; then
+            [[ -z "${line}" ]] && skip=0
+            continue
+        fi
+        printf '%s\n' "${line}" >> "${tmp_file}"
+    done < "${GH_SSH_CONFIG}"
+    # Drop trailing blank lines left behind by the removed block.
+    awk '
+        { lines[NR] = $0 }
+        END {
+            last = NR
+            while (last > 0 && lines[last] ~ /^[[:space:]]*$/) last--
+            for (i = 1; i <= last; i++) print lines[i]
+        }
+    ' "${tmp_file}" > "${tmp_file}.trim"
+    mv "${tmp_file}.trim" "${tmp_file}"
     mv "${tmp_file}" "${GH_SSH_CONFIG}"
     chmod 600 "${GH_SSH_CONFIG}"
     log_info "Removed host block for '${account}' from ${GH_SSH_CONFIG}."
@@ -60,11 +91,26 @@ config_remove_split() {
     [[ -f "${split_file}" ]] && rm -f "${split_file}" && log_info "Removed split config ${split_file}."
 }
 
+# Rewrite managed marker lines for ACCOUNT to NEW_EMAIL using a literal prefix.
+_config_rewrite_account_email() {
+    local account="${1}" new_email="${2}" file="${3}"
+    local tmp_file prefix replacement
+    tmp_file="$(mktemp)"
+    prefix="# gh-accounts :: ${account} "
+    replacement="# gh-accounts :: ${account} <${new_email}>"
+    awk -v prefix="${prefix}" -v replacement="${replacement}" '
+        index($0, prefix) == 1 { print replacement; next }
+        { print }
+    ' "${file}" > "${tmp_file}"
+    mv "${tmp_file}" "${file}"
+}
+
 config_update_email_unified() {
     local account="${1}" new_email="${2}"
     [[ ! -f "${GH_SSH_CONFIG}" ]] && die "SSH config not found: ${GH_SSH_CONFIG}"
-    grep -q "^# gh-accounts :: ${account} " "${GH_SSH_CONFIG}" 2>/dev/null || return 1
-    sed -i "s/^# gh-accounts :: ${account} <.*>/# gh-accounts :: ${account} <${new_email}>/" "${GH_SSH_CONFIG}"
+    config_has_account_marker "${account}" "${GH_SSH_CONFIG}" || return 1
+    _config_rewrite_account_email "${account}" "${new_email}" "${GH_SSH_CONFIG}"
+    chmod 600 "${GH_SSH_CONFIG}"
     log_info "Updated email for '${account}' in unified config."
 }
 
@@ -73,7 +119,8 @@ config_update_email_split() {
     alias="$(host_alias_for "${account}")"
     split_file="${GH_SPLIT_DIR}/${alias}"
     [[ ! -f "${split_file}" ]] && return 1
-    sed -i "s/^# gh-accounts :: ${account} <.*>/# gh-accounts :: ${account} <${new_email}>/" "${split_file}"
+    _config_rewrite_account_email "${account}" "${new_email}" "${split_file}"
+    chmod 600 "${split_file}"
     log_info "Updated email for '${account}' in split config."
 }
 
@@ -183,7 +230,10 @@ config_disable_split_mode() {
     [[ ! -f "${GH_SSH_CONFIG}" ]] && { log_warn "No SSH config found."; return 0; }
     local include_line="Include ${GH_SPLIT_DIR}/*"
     grep -qF "${include_line}" "${GH_SSH_CONFIG}" 2>/dev/null || { log_warn "Split mode is not enabled."; return 0; }
-    sed -i "\|^${include_line}$|d" "${GH_SSH_CONFIG}"
+    local tmp_include
+    tmp_include="$(mktemp)"
+    awk -v include="${include_line}" '$0 != include { print }' "${GH_SSH_CONFIG}" > "${tmp_include}"
+    mv "${tmp_include}" "${GH_SSH_CONFIG}"
     sed -i '/./,$!d' "${GH_SSH_CONFIG}"
     chmod 600 "${GH_SSH_CONFIG}"
     log_success "Split mode disabled. Include directive removed from ${GH_SSH_CONFIG}."
@@ -290,7 +340,7 @@ config_set_default() {
     [[ ! -f "${key_path}" ]] && die "Key not found for account '${account}': ${key_path}"
 
     # Check if split mode is enabled
-    if [[ -f "${GH_SSH_CONFIG}" ]] && grep -q "^Include ${GH_SPLIT_DIR}/\*$" "${GH_SSH_CONFIG}"; then
+    if [[ -f "${GH_SSH_CONFIG}" ]] && grep -qF "Include ${GH_SPLIT_DIR}/*" "${GH_SSH_CONFIG}"; then
         die "Cannot set default account in split mode. Run 'gh-accounts merge-configs' first."
     fi
 
