@@ -71,17 +71,27 @@ account_delete() {
     # Auto-backup
     backup_create_auto
 
-    local kp
+    local kp configured
     kp="$(key_path_for "${account}")"
+    configured="$(config_get_key_path "${account}")"
 
-    # Remove key from agent (best effort)
-    if [[ -f "${kp}" ]]; then
-        ssh-add -d "${kp}" 2>/dev/null || true
+    # Imported keys live outside the managed github-<account> path. Never delete
+    # those user-owned key files; only remove the config entry.
+    if [[ -n "${configured}" && "${configured}" != "${kp}" ]]; then
+        if [[ -f "${configured}" ]]; then
+            ssh-add -d "${configured}" 2>/dev/null || true
+        fi
+        log_info "Imported key left in place: ${configured}"
+    else
+        # Remove key from agent (best effort)
+        if [[ -f "${kp}" ]]; then
+            ssh-add -d "${kp}" 2>/dev/null || true
+        fi
+
+        # Remove key files
+        rm -f "${kp}" "${kp}.pub"
+        log_info "Removed key files."
     fi
-
-    # Remove key files
-    rm -f "${kp}" "${kp}.pub"
-    log_info "Removed key files."
 
     # Remove config entries
     config_remove_unified "${account}"

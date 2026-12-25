@@ -132,6 +132,7 @@ _gh_accounts() {
     local -a commands
     commands=(
         'create:Create a new GitHub SSH account'
+        'import:Import an existing SSH key without modifying it'
         'list:List all configured accounts'
         'ls:List all configured accounts'
         'delete:Delete an account and its keys'
@@ -200,6 +201,15 @@ _gh_accounts() {
             ;;
         export)
             _arguments '--json[Export as JSON]'
+            ;;
+        import)
+            _arguments \
+                '--key[Existing private key to import]:key file:_files' \
+                '--email[Email for the imported account]:email:' \
+                '--username[GitHub username]:username:' \
+                '--scan[List existing ~/.ssh/id_* private keys]' \
+                '--json[Print JSON output]' \
+                '--non-interactive[Do not prompt]'
             ;;
     esac
 }

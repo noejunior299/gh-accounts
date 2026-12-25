@@ -691,7 +691,7 @@ function Set-DefaultAccount {
         throw "Account '$Account' not found. Run 'gh-accounts list' to see available accounts."
     }
 
-    $kp = Get-KeyPath $Account
+    $kp = Get-KeyPathForAccount $Account
     if (-not (Test-Path $kp)) {
         throw "Key not found for account '$Account': $kp"
     }
@@ -805,14 +805,24 @@ function Remove-GhAccount {
     Backup-CreateAuto
 
     $kp = Get-KeyPath $Account
+    $configured = Get-KeyPathForAccount $Account
 
-    if (Test-Path $kp) {
-        $null = ssh-add -d $kp 2>$null
+    # Imported keys live outside the managed github-<account> path. Never delete
+    # those user-owned key files; only remove the config entry.
+    if ($configured -and ($configured -ne $kp)) {
+        if (Test-Path $configured) {
+            $null = ssh-add -d $configured 2>$null
+        }
+        Write-Info "Imported key left in place: $configured"
+    } else {
+        if (Test-Path $kp) {
+            $null = ssh-add -d $kp 2>$null
+        }
+
+        Remove-Item "$kp" -Force -ErrorAction SilentlyContinue
+        Remove-Item "$kp.pub" -Force -ErrorAction SilentlyContinue
+        Write-Info "Removed key files."
     }
-
-    Remove-Item "$kp" -Force -ErrorAction SilentlyContinue
-    Remove-Item "$kp.pub" -Force -ErrorAction SilentlyContinue
-    Write-Info "Removed key files."
 
     Remove-ConfigUnified $Account
     Remove-ConfigSplit $Account
@@ -979,7 +989,7 @@ function Get-AgentGitHubKeys {
 
     $ghKeys = @()
     foreach ($a in $accounts) {
-        $kp = Get-KeyPath $a.Account
+        $kp = Get-KeyPathForAccount $a.Account
         if (Test-Path "$kp.pub") {
             $fpLine = ssh-keygen -lf "$kp.pub" 2>$null
             if ($fpLine) {
@@ -1009,7 +1019,7 @@ function Clear-Agent {
     $removed = 0
     $failed = 0
     foreach ($a in $keys) {
-        $kp = Get-KeyPath $a.Account
+        $kp = Get-KeyPathForAccount $a.Account
         $success = $false
         foreach ($f in @("$kp.pub", $kp)) {
             if (Test-Path $f) {
@@ -1057,7 +1067,7 @@ function Add-AgentKey {
     param([string]$Account)
     Test-AccountName $Account
 
-    $kp = Get-KeyPath $Account
+    $kp = Get-KeyPathForAccount $Account
     if (-not (Test-Path $kp)) {
         throw "Private key not found: $kp"
     }
@@ -1760,6 +1770,256 @@ function DoctorCheck-SplitMode {
 }
 
 # Export functions for the module
+
+# ===========================================================================
+# IMPORT EXISTING KEYS
+# ===========================================================================
+
+# Discover existing private keys named id_* in the SSH directory.
+function Find-ImportableKeys {
+    $keys = @()
+    if (-not (Test-Path $script:GH_SSH_DIR)) { return $keys }
+    foreach ($f in Get-ChildItem -Path $script:GH_SSH_DIR -Filter "id_*" -File -ErrorAction SilentlyContinue) {
+        if ($f.Name -like "*.pub") { continue }
+        $head = Get-Content -Path $f.FullName -TotalCount 5 -ErrorAction SilentlyContinue
+        if (($head -join [string][char]10) -match "PRIVATE KEY") {
+            $keys += $f.FullName
+        }
+    }
+    return $keys
+}
+
+function Resolve-ImportKeyPath {
+    param([string]$Path)
+    $p = $Path
+    if ($p -eq "~") { $p = $script:GH_HOME }
+    elseif ($p.StartsWith("~/") -or $p.StartsWith("~\")) { $p = Join-Path $script:GH_HOME $p.Substring(2) }
+    if (-not [System.IO.Path]::IsPathRooted($p)) {
+        $p = Join-Path (Get-Location).Path $p
+    }
+    return [System.IO.Path]::GetFullPath($p)
+}
+
+function Get-ImportIdentityForConfig {
+    param([string]$Path)
+    $norm = $Path -replace '\\', '/'
+    $homeNorm = ($script:GH_HOME -replace '\\', '/').TrimEnd('/')
+    if ($norm.StartsWith($homeNorm + "/", [System.StringComparison]::OrdinalIgnoreCase)) {
+        $norm = "~/" + $norm.Substring($homeNorm.Length + 1)
+    }
+    if ($norm -match '\s') { return '"' + $norm + '"' }
+    return $norm
+}
+
+function Test-ImportPrivateKey {
+    param([string]$Key)
+    if (-not (Test-Path -LiteralPath $Key)) {
+        throw "Private key not found: $Key"
+    }
+    if (-not (Test-Path -LiteralPath $Key -PathType Leaf)) {
+        throw "Not a regular file: $Key"
+    }
+    if ($Key -like "*.pub") {
+        throw "'$Key' looks like a public key. Pass the private key instead."
+    }
+    try {
+        $content = Get-Content -LiteralPath $Key -Raw -ErrorAction Stop
+    } catch {
+        throw "Private key is not readable: $Key"
+    }
+    if ($content -notmatch "PRIVATE KEY") {
+        throw "'$Key' does not look like an SSH private key."
+    }
+}
+
+function Get-ImportPublicKey {
+    param([string]$Key)
+    if (Test-Path -LiteralPath "$Key.pub") {
+        return (Get-Content -LiteralPath "$Key.pub" -Raw -ErrorAction SilentlyContinue).Trim()
+    }
+    $derived = ssh-keygen -y -P "" -f $Key 2>$null
+    if ($LASTEXITCODE -eq 0 -and $derived) { return ($derived | Out-String).Trim() }
+    return $null
+}
+
+function Write-ImportBlock {
+    param([string]$Account, [string]$Email, [string]$Identity, [string]$Username)
+    $alias = Get-HostAlias $Account
+    $lines = @("# gh-accounts :: $Account <$Email>")
+    if (-not [string]::IsNullOrWhiteSpace($Username)) {
+        $lines += "# gh-accounts-user :: $Account <$Username>"
+    }
+    $lines += "Host $alias"
+    $lines += "    HostName github.com"
+    $lines += "    User git"
+    $lines += "    IdentityFile $Identity"
+    $lines += "    IdentitiesOnly yes"
+    return ($lines -join [string][char]10)
+}
+
+function Show-ImportScan {
+    param([switch]$Json)
+    $keys = @(Find-ImportableKeys)
+    if ($Json) {
+        $items = @()
+        foreach ($k in $keys) {
+            $readable = $true
+            try { $null = Get-Content -LiteralPath $k -TotalCount 1 -ErrorAction Stop } catch { $readable = $false }
+            $items += [PSCustomObject]@{ path = $k; readable = $readable }
+        }
+        if ($items.Count -eq 0) { Write-Output "[]"; return }
+        ConvertTo-Json -InputObject @($items) -Depth 3
+        return
+    }
+    if ($keys.Count -eq 0) {
+        Write-Info "No existing private keys matching $($script:GH_SSH_DIR)/id_* were found."
+        return
+    }
+    Write-Info "Existing private keys found in $($script:GH_SSH_DIR):"
+    foreach ($k in $keys) { Write-Host "  - $k" }
+    Write-Host ""
+    Write-Info "Import one with: gh-accounts import <alias> --key <path> --email <email>"
+}
+
+# Import an existing SSH private key as a gh-accounts alias.
+# Never moves, overwrites, or deletes the existing key files.
+function Import-GhAccount {
+    param(
+        [string]$Account = "",
+        [string]$Key = "",
+        [string]$Email = "",
+        [string]$Username = "",
+        [switch]$Json,
+        [switch]$NonInteractive,
+        [switch]$Scan
+    )
+
+    $interactive = (-not $NonInteractive) -and (-not $Json) -and (-not [Console]::IsInputRedirected)
+
+    if ($Scan -and [string]::IsNullOrWhiteSpace($Key)) {
+        if (-not $interactive -or [string]::IsNullOrWhiteSpace($Account)) {
+            Show-ImportScan -Json:$Json
+            return
+        }
+    }
+
+    if ([string]::IsNullOrWhiteSpace($Account)) {
+        if ($interactive) {
+            $Account = Read-Host "Account alias (e.g. work)"
+        } else {
+            throw "Usage: gh-accounts import <alias> --key <path> --email <email> [--username <gh_user>] [--json] [--non-interactive]"
+        }
+    }
+    Test-AccountName $Account
+
+    if (Test-HostExists $Account) {
+        throw "Host alias already exists for account '$Account'."
+    }
+    if (Test-KeyExists $Account) {
+        throw "SSH key already exists for account '$Account': $(Get-KeyPath $Account)"
+    }
+
+    if ([string]::IsNullOrWhiteSpace($Key)) {
+        if (-not $interactive) {
+            throw "Missing --key. Usage: gh-accounts import <alias> --key <path> --email <email> [--username <gh_user>] [--json] [--non-interactive]"
+        }
+        $keys = @(Find-ImportableKeys)
+        if ($keys.Count -eq 0) {
+            throw "No existing private keys matching $($script:GH_SSH_DIR)/id_* were found. Pass --key <path>."
+        }
+        Write-Host "Existing private keys:"
+        for ($i = 0; $i -lt $keys.Count; $i++) {
+            Write-Host ("  {0}) {1}" -f ($i + 1), $keys[$i])
+        }
+        $choice = Read-Host "Select a key [1-$($keys.Count)] or type a path"
+        $n = 0
+        if ([int]::TryParse($choice, [ref]$n) -and $n -ge 1 -and $n -le $keys.Count) {
+            $Key = $keys[$n - 1]
+        } elseif (-not [string]::IsNullOrWhiteSpace($choice)) {
+            $Key = $choice
+        } else {
+            throw "No key selected."
+        }
+    }
+
+    $Key = Resolve-ImportKeyPath $Key
+    Test-ImportPrivateKey $Key
+
+    if ([string]::IsNullOrWhiteSpace($Email)) {
+        if ($interactive) {
+            $suggested = ""
+            if (Test-Path -LiteralPath "$Key.pub") {
+                $parts = ((Get-Content -LiteralPath "$Key.pub" -Raw).Trim() -split '\s+')
+                if ($parts.Count -ge 3 -and $parts[-1] -match '@') { $suggested = $parts[-1] }
+            }
+            if ($suggested) {
+                $answer = Read-Host "Email [$suggested]"
+                $Email = if ([string]::IsNullOrWhiteSpace($answer)) { $suggested } else { $answer }
+            } else {
+                $Email = Read-Host "Email for this account"
+            }
+        } else {
+            throw "Missing --email. Usage: gh-accounts import <alias> --key <path> --email <email> [--username <gh_user>] [--json] [--non-interactive]"
+        }
+    }
+    Test-Email $Email
+
+    if (-not [string]::IsNullOrWhiteSpace($Username) -and $Username -notmatch '^[a-zA-Z0-9-]+$') {
+        throw "Invalid GitHub username '$Username'."
+    }
+
+    $before = (Get-FileHash -LiteralPath $Key -Algorithm SHA256).Hash
+
+    if ($Json) { Backup-CreateAuto *> $null } else { Backup-CreateAuto | Out-Null }
+
+    $identity = Get-ImportIdentityForConfig $Key
+    $alias = Get-HostAlias $Account
+    $block = Write-ImportBlock -Account $Account -Email $Email -Identity $identity -Username $Username
+
+    if (Test-SplitModeEnabled) {
+        Ensure-SplitDir
+        $splitFile = Join-Path $script:GH_SPLIT_DIR $alias
+        if (Test-Path $splitFile) { throw "Split config already exists: $splitFile" }
+        Set-Content -Path $splitFile -Value $block
+        Set-SshConfigPermissions $splitFile
+        if (-not $Json) { Write-Info "Created split config $splitFile." }
+    } else {
+        Ensure-SshConfig
+        Add-Content -Path $script:GH_SSH_CONFIG -Value ([string][char]10 + $block)
+        Set-SshConfigPermissions $script:GH_SSH_CONFIG
+        if (-not $Json) { Write-Info "Added host block for '$Account' to $($script:GH_SSH_CONFIG)." }
+    }
+
+    $after = (Get-FileHash -LiteralPath $Key -Algorithm SHA256).Hash
+    if ($after -ne $before) {
+        throw "Imported key changed unexpectedly: $Key"
+    }
+
+    if ($Json) {
+        [PSCustomObject]@{
+            account    = $Account
+            email      = $Email
+            username   = $Username
+            host_alias = $alias
+            key_path   = $Key
+            imported   = $true
+        } | ConvertTo-Json
+        return
+    }
+
+    Write-Success "Imported existing key $Key as account '$Account' (key left unchanged)."
+    Write-Host ""
+    $pub = Get-ImportPublicKey $Key
+    if ($pub) {
+        Write-Info "Public key (make sure it is added to GitHub -> Settings -> SSH keys):"
+        Write-Host ""
+        Write-Host $pub
+        Write-Host ""
+    }
+    Write-Info "Git clone usage:"
+    Write-Host "  git clone git@${alias}:username/repo.git"
+}
+
 Export-ModuleMember -Function @(
     # Utils
     "Write-Info", "Write-Success", "Write-Warn", "Write-Error",
@@ -1798,5 +2058,6 @@ Export-ModuleMember -Function @(
     "Backup-Create", "Backup-CreateAuto",
     "Get-BackupList", "Restore-Backup",
     # Doctor
-    "Invoke-Doctor"
+        "Invoke-Doctor",
+        "Import-GhAccount", "Find-ImportableKeys"
 )

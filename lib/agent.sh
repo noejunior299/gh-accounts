@@ -115,7 +115,7 @@ agent_load() {
     validate_account_name "${account}"
 
     local kp
-    kp="$(key_path_for "${account}")"
+    kp="$(config_get_key_path "${account}")"
 
     if [[ ! -f "${kp}" ]]; then
         die "Private key not found: ${kp}"

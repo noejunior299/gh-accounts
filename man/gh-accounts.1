@@ -13,6 +13,18 @@ gh\-accounts automates the creation, configuration, and management of multiple S
 .B create <name> <email>
 Create a new GitHub SSH account with an ed25519 key pair and SSH config entry.
 .TP
+.B import <alias> [\-\-key <path>] [\-\-email <addr>] [\-\-username <gh_user>] [\-\-scan] [\-\-json] [\-\-non-interactive]
+Import an existing SSH private key (for example ~/.ssh/id_ed25519) as a managed account.
+The existing key file is never overwritten, moved, or deleted.
+The SSH config IdentityFile points at the existing key.
+When the alias, key, or email is omitted and the command runs in a terminal, existing ~/.ssh/id_* private keys are discovered interactively.
+.B \-\-scan
+lists those keys.
+.B \-\-non-interactive
+fails instead of prompting.
+.B \-\-json
+prints a JSON result.
+.TP
 .B list, ls
 List all configured GitHub accounts with their current status.
 .TP

@@ -53,6 +53,8 @@ source "${LIB_DIR}/agent.sh"
 source "${LIB_DIR}/agent-worktree.sh"
 # shellcheck source=SCRIPTDIR/../lib/doctor.sh
 source "${LIB_DIR}/doctor.sh"
+# shellcheck source=SCRIPTDIR/../lib/import.sh
+source "${LIB_DIR}/import.sh"
 
 # ---------------------------------------------------------------------------
 # Usage / help
@@ -65,6 +67,7 @@ print_help() {
 
   COMMANDS
     create <name> <email>        Create a new GitHub SSH account
+    import <alias> [options]     Import an existing SSH key (never modifies the key)
     list                         List all configured accounts
     delete <name>                Delete an account and its keys
     update <name> --email <addr> Update account email
@@ -93,6 +96,8 @@ print_help() {
   EXAMPLES
     gh-accounts create work work@company.com
     gh-accounts create personal me@gmail.com
+    gh-accounts import work --key ~/.ssh/id_ed25519 --username octocat --email me@example.com
+    gh-accounts import --scan
     gh-accounts list
     gh-accounts test work
     gh-accounts update work --email new@company.com
@@ -133,6 +138,68 @@ main() {
                 die "Usage: gh-accounts create <account_name> <email>"
             fi
             account_create "${name}" "${email}"
+            ;;
+
+        import)
+            local name="" key="" email="" username=""
+            local json=0 noninteractive=0 scan=0
+            while [[ $# -gt 0 ]]; do
+                case "${1}" in
+                    --key)
+                        key="${2:-}"
+                        [[ -n "${key}" ]] || die "Missing value for --key"
+                        shift 2
+                        ;;
+                    --key=*)
+                        key="${1#--key=}"
+                        shift
+                        ;;
+                    --email)
+                        email="${2:-}"
+                        [[ -n "${email}" ]] || die "Missing value for --email"
+                        shift 2
+                        ;;
+                    --email=*)
+                        email="${1#--email=}"
+                        shift
+                        ;;
+                    --username)
+                        username="${2:-}"
+                        [[ -n "${username}" ]] || die "Missing value for --username"
+                        shift 2
+                        ;;
+                    --username=*)
+                        username="${1#--username=}"
+                        shift
+                        ;;
+                    --json) json=1; shift ;;
+                    --non-interactive) noninteractive=1; shift ;;
+                    --scan) scan=1; shift ;;
+                    --help|-h)
+                        print_help
+                        exit 0
+                        ;;
+                    -*)
+                        die "Unknown option: ${1}"
+                        ;;
+                    *)
+                        if [[ -z "${name}" ]]; then
+                            name="${1}"
+                            shift
+                        else
+                            die "Unexpected argument: ${1}"
+                        fi
+                        ;;
+                esac
+            done
+            local interactive=0
+            if [[ "${noninteractive}" -eq 0 && "${json}" -eq 0 && -t 0 ]]; then
+                interactive=1
+            fi
+            if [[ "${json}" -eq 0 ]]; then
+                print_banner
+            fi
+            account_import "${name}" "${key}" "${email}" "${username}" "${json}" "${interactive}" "${scan}"
             ;;
 
         list|ls)
