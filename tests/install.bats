@@ -35,6 +35,7 @@ teardown() {
 
     [[ -f "${TEST_PREFIX}/share/bash-completion/completions/gh-accounts" ]]
     [[ -f "${TEST_PREFIX}/share/fish/vendor_completions.d/gh-accounts.fish" ]]
+    [[ -f "${TEST_PREFIX}/share/zsh/site-functions/_gh-accounts" ]]
     [[ -f "${TEST_PREFIX}/share/man/man1/gh-accounts.1" ]]
 
     grep -q 'accounts' "${TEST_PREFIX}/share/man/man1/gh-accounts.1"
@@ -89,6 +90,7 @@ teardown() {
     [[ ! -e "${TEST_PREFIX}/share/gh-accounts" ]]
     [[ ! -e "${TEST_PREFIX}/share/bash-completion/completions/gh-accounts" ]]
     [[ ! -e "${TEST_PREFIX}/share/fish/vendor_completions.d/gh-accounts.fish" ]]
+    [[ ! -e "${TEST_PREFIX}/share/zsh/site-functions/_gh-accounts" ]]
     [[ ! -e "${TEST_PREFIX}/share/man/man1/gh-accounts.1" ]]
 }
 
@@ -97,5 +99,6 @@ teardown() {
 
     [[ -f "${TEST_PREFIX}/share/gh-accounts/completions/gh-accounts.bash" ]]
     [[ -f "${TEST_PREFIX}/share/gh-accounts/completions/gh-accounts.fish" ]]
+    [[ -f "${TEST_PREFIX}/share/gh-accounts/completions/_gh-accounts" ]]
     [[ -f "${TEST_PREFIX}/share/gh-accounts/man/gh-accounts.1" ]]
 }

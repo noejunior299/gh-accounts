@@ -27,6 +27,7 @@ gh-accounts/
 │   └── doctor.bats                # Tests for doctor.sh
 ├── completions/
 │   ├── gh-accounts.bash           # Bash completion script
+│   ├── _gh-accounts               # Zsh completion script
 │   └── gh-accounts.fish           # Fish shell completion script
 ├── man/
 │   └── gh-accounts.1              # Man page (troff format)
@@ -212,6 +213,22 @@ For local testing:
 ```bash
 source completions/gh-accounts.bash
 # Then test with: gh-accounts <TAB>
+```
+
+### Zsh
+
+Install to system:
+
+```bash
+sudo cp completions/_gh-accounts /usr/share/zsh/site-functions/_gh-accounts
+```
+
+User-local:
+
+```bash
+mkdir -p ~/.zsh/completions
+cp completions/_gh-accounts ~/.zsh/completions/
+# Ensure ~/.zsh/completions is on $fpath, then: autoload -Uz compinit && compinit
 ```
 
 ### Fish

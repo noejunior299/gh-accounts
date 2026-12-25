@@ -43,7 +43,7 @@ cd gh-accounts
 sudo bash install.sh
 ```
 
-The installer copies the CLI, libraries, bash/fish completions, and the man page under `/usr/local`.
+The installer copies the CLI, libraries, bash/zsh/fish completions, and the man page under `/usr/local`.
 
 #### One-liner (remote)
 
@@ -260,7 +260,7 @@ gh-accounts/
 │   ├── doctor.sh            # Diagnostic checks (Bash)
 │   ├── GhAccounts.psm1      # PowerShell module (all functions)
 │   └── GhAccounts.psd1      # PowerShell module manifest
-├── completions/             # Bash and Fish tab-completion
+├── completions/             # Bash, Zsh, and Fish tab-completion
 ├── man/gh-accounts.1        # Man page
 ├── tests/                   # BATS test suite
 ├── install.sh               # System-wide installer (Linux/macOS)
@@ -398,7 +398,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, lint, tests, and pull request 
 - [x] `gh-accounts agent create|list|run|destroy` — per-agent Git worktree isolation
 - [x] Native Windows support via PowerShell + OpenSSH
 - [x] Installers for Linux/macOS (`install.sh`) and Windows (`install.ps1`)
-- [x] Shell completions for bash and fish
+- [x] Shell completions for bash, zsh, and fish
 - [x] Man page (`man/gh-accounts.1`)
 - [x] BATS test suite and ShellCheck linting
 - [x] CI pipeline with ShellCheck, BATS (Linux/macOS), and PowerShell syntax checks (Windows)

@@ -25,7 +25,7 @@ copy_common() {
     mkdir -p "${dest}/bin" "${dest}/lib" "${dest}/completions" "${dest}/man"
     cp bin/gh-accounts bin/gh-accounts.ps1 "${dest}/bin/"
     cp lib/*.sh lib/GhAccounts.psm1 lib/GhAccounts.psd1 "${dest}/lib/"
-    cp completions/gh-accounts.bash completions/gh-accounts.fish "${dest}/completions/"
+    cp completions/gh-accounts.bash completions/gh-accounts.fish completions/_gh-accounts "${dest}/completions/"
     cp man/gh-accounts.1 "${dest}/man/"
     cp VERSION LICENSE README.md "${dest}/"
     cp install.sh uninstall.sh install.ps1 uninstall.ps1 "${dest}/"
