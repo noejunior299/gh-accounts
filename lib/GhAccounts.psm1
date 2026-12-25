@@ -9,11 +9,28 @@
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
-$script:GH_SSH_DIR = Join-Path $HOME ".ssh"
-$script:GH_SSH_CONFIG = Join-Path $script:GH_SSH_DIR "config"
-$script:GH_SPLIT_DIR = Join-Path $script:GH_SSH_DIR "gh-accounts"
-$script:GH_BACKUP_DIR = Join-Path $script:GH_SSH_DIR "gh-accounts-backups"
 $script:GH_KEY_PREFIX = "github"
+
+function Get-GhAccountsHome {
+    if (-not [string]::IsNullOrWhiteSpace($env:GH_ACCOUNTS_HOME)) {
+        return $env:GH_ACCOUNTS_HOME
+    }
+    if (-not [string]::IsNullOrWhiteSpace($HOME)) {
+        return $HOME
+    }
+    return $env:USERPROFILE
+}
+
+function Initialize-GhAccountPaths {
+    $root = Get-GhAccountsHome
+    $script:GH_HOME = $root
+    $script:GH_SSH_DIR = Join-Path $root ".ssh"
+    $script:GH_SSH_CONFIG = Join-Path $script:GH_SSH_DIR "config"
+    $script:GH_SPLIT_DIR = Join-Path $script:GH_SSH_DIR "gh-accounts"
+    $script:GH_BACKUP_DIR = Join-Path $script:GH_SSH_DIR "gh-accounts-backups"
+}
+
+Initialize-GhAccountPaths
 
 # ---------------------------------------------------------------------------
 # ANSI color helpers (safe for redirected output)
@@ -135,7 +152,8 @@ function Test-HostExists {
     $alias = Get-HostAlias $Account
     if (Test-Path $script:GH_SSH_CONFIG) {
         $content = Get-Content $script:GH_SSH_CONFIG -Raw -ErrorAction SilentlyContinue
-        if ($content -match "^Host $alias`$" -or $content -match "^Host $alias ") {
+        $escaped = [regex]::Escape($alias)
+        if ($content -match "(?m)^Host $escaped\s*$") {
             return $true
         }
     }
@@ -384,7 +402,7 @@ function Update-ConfigEmailUnified {
     if (-not (Test-Path $script:GH_SSH_CONFIG)) { return $false }
     $content = Get-Content $script:GH_SSH_CONFIG -Raw
     $escaped = [regex]::Escape($Account)
-    if ($content -notmatch "^# gh-accounts :: $escaped ") { return $false }
+    if ($content -notmatch "(?m)^# gh-accounts :: $escaped ") { return $false }
     $content = $content -replace "(# gh-accounts :: $escaped )<[^>]*>", "`$1<$NewEmail>"
     Set-Content -Path $script:GH_SSH_CONFIG -Value $content
     Write-Info "Updated email for '$Account' in unified config."
@@ -461,7 +479,7 @@ function Flush-ParsedBlock {
     elseif ($Alias -match "^github-(.+)$") { $acct = $matches[1] }
     else { $acct = $Alias }
 
-    $keyPath = $Identity -replace '^~', $HOME
+    $keyPath = $Identity -replace '^~', $script:GH_HOME
     if ($IsManaged -and $ManagedEmail) { $email = $ManagedEmail }
     else { $email = Get-EmailFromPubkey $keyPath }
 
@@ -889,7 +907,6 @@ function Export-GhAccountsJson {
         $pubFile = "$($a.KeyPath).pub"
         if (Test-Path $pubFile) {
             $pubKey = (Get-Content $pubFile -Raw -ErrorAction SilentlyContinue).Trim()
-            $pubKey = $pubKey -replace '"', '\"'
         }
         $managedBool = ($a.Managed -eq "yes")
         $entries += [PSCustomObject]@{
@@ -1748,6 +1765,7 @@ Export-ModuleMember -Function @(
     "Write-Info", "Write-Success", "Write-Warn", "Write-Error",
     "Show-Banner", "Get-GhVersion",
     "Test-AccountName", "Test-Email",
+    "Get-GhAccountsHome", "Initialize-GhAccountPaths",
     "Get-KeyPath", "Get-HostAlias",
     "Test-KeyExists", "Test-HostExists",
     "Ensure-SshDir", "Ensure-SshConfig", "Ensure-SshAgent",
