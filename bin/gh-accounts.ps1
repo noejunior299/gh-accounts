@@ -58,6 +58,16 @@ function Show-Help {
     agent-clean                  Remove GitHub keys from ssh-agent
     agent-reset                  Clean agent + reconfigure
     harden                       Add IdentitiesOnly yes to SSH config
+    agent status                 Show agent key breakdown
+    agent load <name>            Load a key into ssh-agent on demand
+    agent clean                  Remove GitHub keys from ssh-agent
+    agent reset                  Clean agent + reconfigure
+    agent harden                 Add IdentitiesOnly yes to SSH config
+    agent create <name> [repo] [--account <acct>]   Isolated worktree per AI agent
+    agent list [repo]            List agent worktrees and their identity
+    agent run <name> -- <cmd>    Run a command inside an agent worktree (--rm to clean up)
+    agent destroy <name>         Remove an agent worktree
+    agent help                   Show agent subcommand help
     backup                       Create a manual backup
     restore                      Restore from a backup
     doctor                       Run diagnostic checks
@@ -82,6 +92,10 @@ function Show-Help {
     gh-accounts.ps1 agent-load work
     gh-accounts.ps1 agent-clean
     gh-accounts.ps1 harden
+    gh-accounts.ps1 agent create work . --account work
+    gh-accounts.ps1 agent list
+    gh-accounts.ps1 agent run work -- git status
+    gh-accounts.ps1 agent destroy work
     gh-accounts.ps1 split-mode enable
     gh-accounts.ps1 export --json
 
@@ -231,6 +245,133 @@ function Main {
         "harden" {
             Show-Banner
             Set-HardenConfig
+        }
+
+        "agent" {
+            Show-Banner
+            if ($remaining.Count -lt 1) {
+                Show-AgentHelp
+                exit 1
+            }
+            $action = $remaining[0]
+            $agentArgs = @()
+            if ($remaining.Count -gt 1) {
+                $agentArgs = @($remaining[1..($remaining.Count - 1)])
+            }
+            switch ($action) {
+                "status" {
+                    Get-AgentStatus
+                }
+                "load" {
+                    if ($agentArgs.Count -lt 1) {
+                        Write-Error "Usage: gh-accounts.ps1 agent load <account_name>"
+                        exit 1
+                    }
+                    Add-AgentKey -Account $agentArgs[0]
+                }
+                "clean" {
+                    Clear-Agent
+                }
+                "reset" {
+                    Reset-Agent
+                }
+                "harden" {
+                    Set-HardenConfig
+                }
+                "create" {
+                    if ($agentArgs.Count -lt 1) {
+                        Write-Error "Usage: gh-accounts.ps1 agent create <agent> [repo] [--account <account>]"
+                        exit 1
+                    }
+                    $agentName = $agentArgs[0]
+                    $repoArg = ""
+                    $account = ""
+                    $i = 1
+                    while ($i -lt $agentArgs.Count) {
+                        if ($agentArgs[$i] -eq "--account") {
+                            $i++
+                            if ($i -ge $agentArgs.Count) {
+                                Write-Error "Missing value for --account"
+                                exit 1
+                            }
+                            $account = $agentArgs[$i]
+                        } elseif ([string]::IsNullOrWhiteSpace($repoArg)) {
+                            $repoArg = $agentArgs[$i]
+                        } else {
+                            Write-Error "Unexpected argument: $($agentArgs[$i])"
+                            exit 1
+                        }
+                        $i++
+                    }
+                    New-AgentWorktree -Agent $agentName -Repo $repoArg -Account $account
+                }
+                "list" {
+                    $repoArg = ""
+                    if ($agentArgs.Count -gt 0) {
+                        $repoArg = $agentArgs[0]
+                    }
+                    Get-AgentWorktreeList -Repo $repoArg
+                }
+                "run" {
+                    if ($agentArgs.Count -lt 1) {
+                        Write-Error "Usage: gh-accounts.ps1 agent run <agent> [repo] [--rm] -- <command>"
+                        exit 1
+                    }
+                    $agentName = $agentArgs[0]
+                    $repoArg = ""
+                    $rmAfter = $false
+                    $cmd = @()
+                    $parse = $true
+                    $i = 1
+                    while ($i -lt $agentArgs.Count) {
+                        $tok = $agentArgs[$i]
+                        if ($parse -and $tok -eq "--") {
+                            $parse = $false
+                            $i++
+                            continue
+                        }
+                        if ($parse) {
+                            if ($tok -eq "--rm") {
+                                $rmAfter = $true
+                            } elseif ([string]::IsNullOrWhiteSpace($repoArg)) {
+                                $repoArg = $tok
+                            } else {
+                                Write-Error "Unexpected argument: $tok"
+                                exit 1
+                            }
+                        } else {
+                            $cmd += $tok
+                        }
+                        $i++
+                    }
+                    if ($cmd.Count -eq 0) {
+                        Write-Error "Usage: gh-accounts.ps1 agent run <agent> [repo] [--rm] -- <command>"
+                        exit 1
+                    }
+                    $code = Invoke-AgentWorktreeRun -Agent $agentName -Repo $repoArg -RemoveAfter:$rmAfter -CommandArgs $cmd
+                    if ($code -ne 0) {
+                        exit $code
+                    }
+                }
+                "destroy" {
+                    if ($agentArgs.Count -lt 1) {
+                        Write-Error "Usage: gh-accounts.ps1 agent destroy <agent> [repo]"
+                        exit 1
+                    }
+                    $repoArg = ""
+                    if ($agentArgs.Count -gt 1) {
+                        $repoArg = $agentArgs[1]
+                    }
+                    Remove-AgentWorktree -Agent $agentArgs[0] -Repo $repoArg
+                }
+                { $_ -in "help", "--help", "-h" } {
+                    Show-AgentHelp
+                }
+                default {
+                    Write-Error "Usage: gh-accounts.ps1 agent <status|load|clean|reset|harden|create|list|run|destroy|help> ..."
+                    exit 1
+                }
+            }
         }
 
         "backup" {

@@ -1165,6 +1165,247 @@ function Set-HardenConfig {
 }
 
 # ===========================================================================
+# AGENT WORKTREES
+# ===========================================================================
+
+function Get-AgentWorktreePath {
+    param(
+        [string]$Repo,
+        [string]$Agent
+    )
+    $parent = Split-Path -Parent $Repo
+    $leaf = Split-Path -Leaf $Repo
+    return (Join-Path $parent ($leaf + "--" + $Agent))
+}
+
+function Resolve-AgentRepo {
+    param([string]$Repo)
+    if ([string]::IsNullOrWhiteSpace($Repo)) {
+        $Repo = (Get-Location).ProviderPath
+    }
+    if (-not (Test-Path -LiteralPath $Repo)) {
+        throw "Not a git repository: $Repo"
+    }
+    $resolved = (Resolve-Path -LiteralPath $Repo).ProviderPath
+    $inside = & git -C $resolved rev-parse --is-inside-work-tree 2>$null
+    if ($inside -ne "true") {
+        throw "Not a git repository: $resolved"
+    }
+    return $resolved
+}
+
+function Get-AgentAccountEmail {
+    param([string]$Account)
+    $accounts = Get-ConfigAccounts
+    if (-not $accounts) {
+        return $null
+    }
+    foreach ($a in @($accounts)) {
+        if ($a.Account -eq $Account) {
+            return $a.Email
+        }
+    }
+    return $null
+}
+
+function New-AgentWorktree {
+    param(
+        [string]$Agent,
+        [string]$Repo = "",
+        [string]$Account = ""
+    )
+    if ([string]::IsNullOrWhiteSpace($Agent)) {
+        throw "Usage: gh-accounts agent create <agent> [repo] [--account <account>]"
+    }
+    Test-AccountName $Agent
+    if (-not [string]::IsNullOrWhiteSpace($Account)) {
+        Test-AccountName $Account
+    }
+
+    $repoPath = Resolve-AgentRepo $Repo
+    $wt = Get-AgentWorktreePath -Repo $repoPath -Agent $Agent
+
+    if (Test-Path -LiteralPath $wt) {
+        throw "Worktree already exists for agent '$Agent': $wt"
+    }
+
+    Write-Info "Creating worktree for agent '$Agent'..."
+    & git -C $repoPath worktree add --detach $wt 2>&1 | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        throw "Failed to create worktree for agent '$Agent'."
+    }
+    Write-Success "Worktree created: $wt"
+
+    & git -C $repoPath config extensions.worktreeConfig true | Out-Null
+
+    if (-not [string]::IsNullOrWhiteSpace($Account)) {
+        $email = Get-AgentAccountEmail $Account
+        if ($email) {
+            & git -C $wt config --worktree user.name $Account | Out-Null
+            & git -C $wt config --worktree user.email $email | Out-Null
+            Write-Success "Identity set (per-worktree): user.name=$Account, user.email=$email"
+        } else {
+            Write-Warn "Account '$Account' not found; worktree identity left unset."
+        }
+    } else {
+        Write-Info "No --account given; worktree inherits the repo's existing git identity."
+    }
+}
+
+function Get-AgentWorktreeList {
+    param([string]$Repo = "")
+    $repoPath = Resolve-AgentRepo $Repo
+
+    $porcelain = & git -C $repoPath worktree list --porcelain 2>$null
+    $wts = @()
+    if ($porcelain) {
+        foreach ($line in @($porcelain)) {
+            $trim = "$line".Trim()
+            if ($trim -match "^worktree (.+)$") {
+                $wts += $matches[1]
+            }
+        }
+    }
+
+    if ($wts.Count -eq 0) {
+        Write-Info "No worktrees in $repoPath."
+        return
+    }
+
+    $header = $false
+    foreach ($wt in $wts) {
+        $base = Split-Path -Leaf $wt
+        $sep = $base.LastIndexOf("--")
+        if ($sep -lt 0) {
+            continue
+        }
+        $agent = $base.Substring($sep + 2)
+        if (-not $header) {
+            Write-Host ""
+            Write-Host ("  {0,-18} {1,-46} {2,-16} {3,-32}" -f "AGENT", "WORKTREE", "IDENTITY", "EMAIL")
+            Write-Host ("  {0,-18} {1,-46} {2,-16} {3,-32}" -f "-----", "--------", "--------", "-----")
+            $header = $true
+        }
+        $name = & git -C $wt config --worktree user.name 2>$null
+        if (-not $name) { $name = "-" }
+        $email = & git -C $wt config --worktree user.email 2>$null
+        if (-not $email) { $email = "-" }
+        Write-Host ("  {0,-18} {1,-46} {2,-16} {3,-32}" -f $agent, $wt, "$name".Trim(), "$email".Trim())
+    }
+
+    if (-not $header) {
+        Write-Info "No agent worktrees found in $repoPath."
+    }
+    Write-Host ""
+}
+
+function Invoke-AgentWorktreeRun {
+    param(
+        [string]$Agent,
+        [string]$Repo = "",
+        [switch]$RemoveAfter,
+        [string[]]$CommandArgs
+    )
+    if ([string]::IsNullOrWhiteSpace($Agent) -or -not $CommandArgs -or $CommandArgs.Count -eq 0) {
+        throw "Usage: gh-accounts agent run <agent> [repo] [--rm] -- <command>"
+    }
+    Test-AccountName $Agent
+
+    $repoPath = Resolve-AgentRepo $Repo
+    $wt = Get-AgentWorktreePath -Repo $repoPath -Agent $Agent
+
+    if (-not (Test-Path -LiteralPath $wt)) {
+        throw "No worktree for agent '$Agent'. Create it first with 'gh-accounts agent create'."
+    }
+
+    Write-Info "Running in agent worktree: $wt"
+    $status = 0
+    $pushed = $false
+    try {
+        Push-Location -LiteralPath $wt
+        $pushed = $true
+        $exe = $CommandArgs[0]
+        $rest = @()
+        if ($CommandArgs.Count -gt 1) {
+            $rest = @($CommandArgs[1..($CommandArgs.Count - 1)])
+        }
+        & $exe @rest
+        if ($null -ne $LASTEXITCODE) {
+            $status = $LASTEXITCODE
+        } else {
+            $status = 0
+        }
+    } catch {
+        Write-Error $_.Exception.Message
+        $status = 1
+    } finally {
+        if ($pushed) {
+            Pop-Location
+        }
+        if ($RemoveAfter) {
+            & git -C $repoPath worktree remove --force $wt 2>&1 | Out-Null
+            Write-Success "Removed worktree '$Agent' after run."
+        }
+    }
+    return $status
+}
+
+function Remove-AgentWorktree {
+    param(
+        [string]$Agent,
+        [string]$Repo = ""
+    )
+    if ([string]::IsNullOrWhiteSpace($Agent)) {
+        throw "Usage: gh-accounts agent destroy <agent> [repo]"
+    }
+    Test-AccountName $Agent
+
+    $repoPath = Resolve-AgentRepo $Repo
+    $wt = Get-AgentWorktreePath -Repo $repoPath -Agent $Agent
+
+    if (-not (Test-Path -LiteralPath $wt)) {
+        throw "No worktree for agent '$Agent': $wt"
+    }
+
+    & git -C $repoPath worktree remove --force $wt 2>&1 | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        throw "Failed to remove worktree for agent '$Agent'."
+    }
+    Write-Success "Removed worktree for agent '$Agent'."
+}
+
+function Show-AgentHelp {
+    Write-Host @'
+  USAGE
+    gh-accounts agent <command> [arguments]
+
+  COMMANDS
+    status                       Show agent key breakdown
+    load <name>                  Load a key into ssh-agent on demand
+    clean                        Remove GitHub keys from ssh-agent
+    reset                        Clean agent + reconfigure
+    harden                       Add IdentitiesOnly yes to SSH config
+    create <name> [repo] [--account <acct>]
+                                 Isolated worktree per AI agent
+    list [repo]                  List agent worktrees and their identity
+    run <name> [repo] [--rm] -- <cmd>
+                                 Run a command inside an agent worktree
+    destroy <name> [repo]        Remove an agent worktree
+    help                         Show this help message
+
+  EXAMPLES
+    gh-accounts agent status
+    gh-accounts agent load work
+    gh-accounts agent harden
+    gh-accounts agent create work . --account work
+    gh-accounts agent list
+    gh-accounts agent run work -- git status
+    gh-accounts agent run work --rm -- git status
+    gh-accounts agent destroy work
+'@
+}
+
+# ===========================================================================
 # BACKUP & RESTORE
 # ===========================================================================
 
@@ -1531,6 +1772,10 @@ Export-ModuleMember -Function @(
     "Get-AgentStatus", "Get-GitHubKeyCount", "Get-AgentGitHubKeys",
     "Add-AgentKey", "Clear-Agent", "Reset-Agent",
     "Set-HardenConfig",
+    "Get-AgentWorktreePath", "Resolve-AgentRepo", "Get-AgentAccountEmail",
+    "New-AgentWorktree", "Get-AgentWorktreeList",
+    "Invoke-AgentWorktreeRun", "Remove-AgentWorktree",
+    "Show-AgentHelp",
     # Backup
     "Backup-Create", "Backup-CreateAuto",
     "Get-BackupList", "Restore-Backup",
