@@ -26,7 +26,7 @@ _agent_list_github_keys() {
         if [[ -f "${kp}.pub" ]]; then
             local fp
             fp="$(ssh-keygen -lf "${kp}.pub" 2>/dev/null | awk '{print $2}')" || continue
-            if echo "${agent_keys}" | grep -q "${fp}"; then
+            if grep -q "${fp}" <<< "${agent_keys}"; then
                 echo "${acct}|${email}|$(host_alias_for "${acct}")"
             fi
         fi
@@ -127,7 +127,9 @@ agent_load() {
     if [[ -f "${kp}.pub" ]]; then
         local fp
         fp="$(ssh-keygen -lf "${kp}.pub" 2>/dev/null | awk '{print $2}')" || true
-        if [[ -n "${fp}" ]] && ssh-add -l 2>/dev/null | grep -q "${fp}"; then
+        local loaded_keys
+        loaded_keys="$(ssh-add -l 2>/dev/null || true)"
+        if [[ -n "${fp}" ]] && grep -q "${fp}" <<< "${loaded_keys}"; then
             log_info "Key for '${account}' is already loaded in ssh-agent."
             return 0
         fi

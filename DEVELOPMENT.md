@@ -89,13 +89,13 @@ bats tests/utils.bats -f "version"
 
 ```bash
 # Check all shell scripts (same as `make lint`; respects .shellcheckrc)
-shellcheck -x -P SCRIPTDIR -P lib bin/gh-accounts lib/*.sh install.sh uninstall.sh
+shellcheck -S warning -x -P SCRIPTDIR -P lib bin/gh-accounts lib/*.sh install.sh uninstall.sh
 
 # Optional checks, including info-level hints
 shellcheck -o all -x -P SCRIPTDIR -P lib bin/gh-accounts lib/*.sh install.sh uninstall.sh
 
 # Check specific file
-shellcheck -x -P lib lib/account.sh
+shellcheck -S warning -x -P lib lib/account.sh
 ```
 
 ### Verify library imports

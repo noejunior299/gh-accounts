@@ -89,7 +89,7 @@ EOF
     rm -rf "${INSTALL_SHARE}"
     mkdir -p "${INSTALL_SHARE}"
 
-    cp -r "${source_dir}/lib" "${INSTALL_SHARE}/lib"
+    cp -R "${source_dir}/lib" "${INSTALL_SHARE}/lib"
     cp "${source_dir}/VERSION" "${INSTALL_SHARE}/VERSION"
     [[ -f "${source_dir}/LICENSE" ]] && cp "${source_dir}/LICENSE" "${INSTALL_SHARE}/LICENSE"
 

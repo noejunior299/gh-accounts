@@ -61,7 +61,7 @@ make check   # lint + test
 Equivalent manual commands:
 
 ```bash
-shellcheck -x -P SCRIPTDIR -P lib bin/gh-accounts lib/*.sh install.sh uninstall.sh
+shellcheck -S warning -x -P SCRIPTDIR -P lib bin/gh-accounts lib/*.sh install.sh uninstall.sh
 bats tests/*.bats
 ```
 
