@@ -167,6 +167,12 @@ jobs:
       - name: Build archives and checksums
         run: bash scripts/package-release.sh
 
+      - name: Verify unix tarball includes zsh completion
+        run: |
+          version="$(tr -d '[:space:]' < VERSION)"
+          archive="dist/gh-accounts-${version}-unix.tar.gz"
+          tar -tzf "${archive}" | grep -F "gh-accounts-${version}/completions/_gh-accounts"
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:

@@ -36,6 +36,7 @@ make_fake_unix_release() {
     cp "${REPO_ROOT}/lib/"*.sh "${stage}/lib/"
     cp "${REPO_ROOT}/completions/gh-accounts.bash" "${stage}/completions/"
     cp "${REPO_ROOT}/completions/gh-accounts.fish" "${stage}/completions/"
+    cp "${REPO_ROOT}/completions/_gh-accounts" "${stage}/completions/"
     cp "${REPO_ROOT}/man/gh-accounts.1" "${stage}/man/"
     printf '%s\n' "${version}" > "${stage}/VERSION"
     cp "${REPO_ROOT}/LICENSE" "${stage}/LICENSE"

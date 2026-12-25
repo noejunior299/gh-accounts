@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Zsh completion (`completions/_gh-accounts`) covering the live CLI surface, nested `agent` and `split-mode` actions, and dynamic account names from `~/.ssh/config` and split-mode files.
+- Packaging manifests under `packaging/` for Homebrew, Scoop, AUR, and winget, pinned to the verified `v1.0.0` GitHub Release archives and SHA256 checksums.
 - Pure-Bash `json_escape` helper used by `account_export_json` so exported account fields are valid JSON without `jq` or Python.
 - Windows `agent` subcommands matching the Unix surface: `status`, `load`, `clean`, `reset`, `harden`, `create`, `list`, `run [--rm]`, `destroy`, and `help`.
 - Pester v5 tests for Windows SSH config management, `set-default`, JSON export escaping, and agent worktrees, executed on `windows-latest`.

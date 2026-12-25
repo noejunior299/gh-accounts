@@ -1,0 +1,40 @@
+# Maintainer: Noé Idagi <noejunior299@users.noreply.github.com>
+pkgname=gh-accounts
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Manage multiple GitHub SSH identities"
+arch=('any')
+url="https://github.com/noejunior299/gh-accounts"
+license=('MIT')
+depends=('bash' 'openssh' 'git')
+source=("${pkgname}-${pkgver}.tar.gz::https://github.com/noejunior299/gh-accounts/releases/download/v${pkgver}/gh-accounts-${pkgver}-unix.tar.gz")
+sha256sums=('8e4cb8f780260e01fe60552cfeb4fc148166eac928e6264325da5e0898329cd4')
+
+package() {
+  cd "${srcdir}/gh-accounts-${pkgver}"
+
+  # Install the CLI next to lib/ so readlink -f of the /usr/bin symlink
+  # resolves libraries from ../lib and VERSION from ../VERSION.
+  install -dm755 "${pkgdir}/usr/share/gh-accounts/bin"
+  install -dm755 "${pkgdir}/usr/share/gh-accounts/lib"
+  install -Dm755 bin/gh-accounts "${pkgdir}/usr/share/gh-accounts/bin/gh-accounts"
+  install -Dm644 lib/*.sh -t "${pkgdir}/usr/share/gh-accounts/lib/"
+  install -Dm644 VERSION "${pkgdir}/usr/share/gh-accounts/VERSION"
+  install -Dm644 LICENSE "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+  install -Dm644 LICENSE "${pkgdir}/usr/share/gh-accounts/LICENSE"
+
+  install -dm755 "${pkgdir}/usr/bin"
+  ln -s /usr/share/gh-accounts/bin/gh-accounts "${pkgdir}/usr/bin/gh-accounts"
+
+  install -Dm644 completions/gh-accounts.bash \
+    "${pkgdir}/usr/share/bash-completion/completions/gh-accounts"
+  install -Dm644 completions/gh-accounts.fish \
+    "${pkgdir}/usr/share/fish/vendor_completions.d/gh-accounts.fish"
+  # v1.0.0 archives ship bash and fish completions. Later tarballs also
+  # include completions/_gh-accounts.
+  if [[ -f completions/_gh-accounts ]]; then
+    install -Dm644 completions/_gh-accounts \
+      "${pkgdir}/usr/share/zsh/site-functions/_gh-accounts"
+  fi
+  install -Dm644 man/gh-accounts.1 "${pkgdir}/usr/share/man/man1/gh-accounts.1"
+}

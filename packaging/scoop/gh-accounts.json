@@ -1,0 +1,28 @@
+{
+    "version": "1.0.0",
+    "description": "Manage multiple GitHub SSH identities",
+    "homepage": "https://github.com/noejunior299/gh-accounts",
+    "license": "MIT",
+    "url": "https://github.com/noejunior299/gh-accounts/releases/download/v1.0.0/gh-accounts-1.0.0-windows.zip",
+    "hash": "1eff8df1758acb3225103fc08e1b1c52899bc13286b9307ba348b3768404a87b",
+    "extract_dir": "gh-accounts-1.0.0",
+    "pre_install": [
+        "New-Item -ItemType Directory -Path \"$dir\\GhAccounts\" -Force | Out-Null",
+        "Copy-Item \"$dir\\lib\\GhAccounts.psm1\" \"$dir\\GhAccounts\\GhAccounts.psm1\" -Force",
+        "Copy-Item \"$dir\\lib\\GhAccounts.psd1\" \"$dir\\GhAccounts\\GhAccounts.psd1\" -Force"
+    ],
+    "bin": [
+        [
+            "bin\\gh-accounts.ps1",
+            "gh-accounts"
+        ]
+    ],
+    "psmodule": {
+        "name": "GhAccounts"
+    },
+    "checkver": "github",
+    "autoupdate": {
+        "url": "https://github.com/noejunior299/gh-accounts/releases/download/v$version/gh-accounts-$version-windows.zip",
+        "extract_dir": "gh-accounts-$version"
+    }
+}
