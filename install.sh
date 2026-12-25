@@ -7,6 +7,8 @@
 set -euo pipefail
 
 PREFIX="${PREFIX:-/usr/local}"
+GH_ACCOUNTS_VERSION="${GH_ACCOUNTS_VERSION:-v1.0.0}"
+GH_ACCOUNTS_RELEASE_BASE="${GH_ACCOUNTS_RELEASE_BASE:-https://github.com/noejunior299/gh-accounts/releases/download}"
 INSTALL_BIN_DIR="${PREFIX}/bin"
 INSTALL_BIN="${INSTALL_BIN_DIR}/gh-accounts"
 INSTALL_SHARE="${PREFIX}/share/gh-accounts"
@@ -58,6 +60,128 @@ install_optional_file() {
     info "Installed ${dest}"
 }
 
+# Strip a leading "v" from a release version or tag.
+version_without_v() {
+    local value="${1:-}"
+    printf '%s\n' "${value#v}"
+}
+
+# Ensure a release tag has a leading "v".
+release_tag() {
+    local value="${1:-}"
+    if [[ "${value}" == v* ]]; then
+        printf '%s\n' "${value}"
+    else
+        printf 'v%s\n' "${value}"
+    fi
+}
+
+# Compute a SHA-256 hex digest with sha256sum (Linux) or shasum (macOS).
+sha256_file() {
+    local file="${1}"
+    if command -v sha256sum >/dev/null 2>&1; then
+        sha256sum "${file}" | awk '{print $1}'
+    elif command -v shasum >/dev/null 2>&1; then
+        shasum -a 256 "${file}" | awk '{print $1}'
+    else
+        die "sha256sum or shasum is required to verify the download."
+    fi
+}
+
+# Look up the expected digest for FILENAME in a SHA256SUMS file.
+expected_checksum() {
+    local sums_file="${1}" filename="${2}"
+    awk -v name="${filename}" '
+        {
+            listed = $2
+            sub(/^\*/, "", listed)
+            n = split(listed, parts, "/")
+            if (parts[n] == name) {
+                print tolower($1)
+                exit
+            }
+        }
+    ' "${sums_file}"
+}
+
+# Abort unless ARCHIVE matches its SHA256SUMS entry.
+verify_sha256() {
+    local archive="${1}" sums_file="${2}"
+    local filename expected actual
+
+    [[ -f "${archive}" ]] || die "Archive not found: ${archive}"
+    [[ -f "${sums_file}" ]] || die "Checksum file not found: ${sums_file}"
+
+    filename="$(basename "${archive}")"
+    expected="$(expected_checksum "${sums_file}" "${filename}")"
+    [[ -n "${expected}" ]] || die "SHA256SUMS does not contain an entry for ${filename}."
+
+    actual="$(sha256_file "${archive}")"
+    actual="$(printf '%s' "${actual}" | tr '[:upper:]' '[:lower:]')"
+
+    if [[ "${actual}" != "${expected}" ]]; then
+        die "Checksum verification failed for ${filename}."
+    fi
+}
+
+# Copy a local path or download a URL to DEST.
+fetch_url() {
+    local url="${1}" dest="${2}"
+
+    if [[ -f "${url}" ]]; then
+        cp "${url}" "${dest}"
+        return 0
+    fi
+
+    if [[ "${url}" == file://* ]]; then
+        local local_path="${url#file://}"
+        [[ -f "${local_path}" ]] || die "Failed to read ${url}"
+        cp "${local_path}" "${dest}"
+        return 0
+    fi
+
+    if command -v curl >/dev/null 2>&1; then
+        curl -fsSL "${url}" -o "${dest}" || die "Failed to download ${url}"
+    elif command -v wget >/dev/null 2>&1; then
+        wget -qO "${dest}" "${url}" || die "Failed to download ${url}"
+    else
+        die "curl or wget is required for remote installation."
+    fi
+}
+
+# Download, verify, and extract the pinned Unix release archive.
+download_release() {
+    local tmp_dir tag version archive_name base archive_path sums_path extracted
+
+    tmp_dir="$(mktemp -d)"
+    tag="$(release_tag "${GH_ACCOUNTS_VERSION}")"
+    version="$(version_without_v "${GH_ACCOUNTS_VERSION}")"
+    archive_name="gh-accounts-${version}-unix.tar.gz"
+    base="${GH_ACCOUNTS_RELEASE_BASE%/}/${tag}"
+    archive_path="${tmp_dir}/${archive_name}"
+    sums_path="${tmp_dir}/SHA256SUMS"
+
+    info "Downloading gh-accounts ${tag}..." >&2
+    fetch_url "${base}/${archive_name}" "${archive_path}"
+    fetch_url "${base}/SHA256SUMS" "${sums_path}"
+    verify_sha256 "${archive_path}" "${sums_path}"
+    info "Verified SHA-256 checksum for ${archive_name}." >&2
+
+    tar -xzf "${archive_path}" -C "${tmp_dir}" || die "Failed to extract ${archive_name}."
+
+    extracted="${tmp_dir}/gh-accounts-${version}"
+    if [[ ! -d "${extracted}" ]]; then
+        local candidate
+        for candidate in "${tmp_dir}"/*/; do
+            [[ -d "${candidate}" ]] || continue
+            extracted="${candidate%/}"
+            break
+        done
+    fi
+    [[ -n "${extracted}" && -d "${extracted}" ]] || die "Release archive did not contain a source directory."
+    printf '%s\n' "${extracted}"
+}
+
 # ---------------------------------------------------------------------------
 # Resolve source directory (supports piped install or local execution)
 # ---------------------------------------------------------------------------
@@ -72,17 +196,7 @@ resolve_source_dir() {
         fi
     fi
 
-    # If piped via curl, clone to tmp
-    local tmp_dir
-    tmp_dir="$(mktemp -d)"
-    info "Downloading gh-accounts..." >&2
-    if command -v git &>/dev/null; then
-        git clone --depth 1 https://github.com/noejunior299/gh-accounts.git "${tmp_dir}/gh-accounts" 2>/dev/null \
-            || die "Failed to clone repository."
-        echo "${tmp_dir}/gh-accounts"
-    else
-        die "git is required for remote installation. Install git first."
-    fi
+    download_release
 }
 
 # ---------------------------------------------------------------------------
@@ -188,4 +302,8 @@ EOF
     echo ""
 }
 
-main "$@"
+# Tests can source this file with GH_ACCOUNTS_INSTALL_LIB_ONLY=1 to reuse
+# the checksum helpers without running an install.
+if [[ "${GH_ACCOUNTS_INSTALL_LIB_ONLY:-}" != "1" ]]; then
+    main "$@"
+fi
