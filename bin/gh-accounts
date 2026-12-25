@@ -39,19 +39,19 @@ readonly LIB_DIR
 # ---------------------------------------------------------------------------
 # Source modules
 # ---------------------------------------------------------------------------
-# shellcheck source=../lib/utils.sh
+# shellcheck source=SCRIPTDIR/../lib/utils.sh
 source "${LIB_DIR}/utils.sh"
-# shellcheck source=../lib/config.sh
+# shellcheck source=SCRIPTDIR/../lib/config.sh
 source "${LIB_DIR}/config.sh"
-# shellcheck source=../lib/backup.sh
+# shellcheck source=SCRIPTDIR/../lib/backup.sh
 source "${LIB_DIR}/backup.sh"
-# shellcheck source=../lib/account.sh
+# shellcheck source=SCRIPTDIR/../lib/account.sh
 source "${LIB_DIR}/account.sh"
-# shellcheck source=../lib/agent.sh
+# shellcheck source=SCRIPTDIR/../lib/agent.sh
 source "${LIB_DIR}/agent.sh"
-# shellcheck source=../lib/agent-worktree.sh
+# shellcheck source=SCRIPTDIR/../lib/agent-worktree.sh
 source "${LIB_DIR}/agent-worktree.sh"
-# shellcheck source=../lib/doctor.sh
+# shellcheck source=SCRIPTDIR/../lib/doctor.sh
 source "${LIB_DIR}/doctor.sh"
 
 # ---------------------------------------------------------------------------

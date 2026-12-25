@@ -6,6 +6,12 @@
 
 set -euo pipefail
 
+# Allow libraries and tests to source this module more than once.
+if [[ -n "${_GH_ACCOUNTS_UTILS_LOADED:-}" ]]; then
+    return 0
+fi
+_GH_ACCOUNTS_UTILS_LOADED=1
+
 # ---------------------------------------------------------------------------
 # Directory & file constants
 # ---------------------------------------------------------------------------

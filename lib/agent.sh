@@ -2,6 +2,10 @@
 # gh-accounts :: agent.sh — SSH agent management (clean, reset, load, harden)
 set -euo pipefail
 
+_GH_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=utils.sh
+source "${_GH_LIB_DIR}/utils.sh"
+
 # List github-* keys currently loaded in ssh-agent.
 # Uses config_list_accounts to match loaded keys by their key file path.
 # Output: key_path lines for matching github keys

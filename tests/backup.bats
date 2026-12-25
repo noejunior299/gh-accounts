@@ -5,17 +5,14 @@
 # =============================================================================
 
 setup() {
-    export TEST_SSH_DIR=$(mktemp -d)
-    export GH_SSH_DIR="$TEST_SSH_DIR"
-    export GH_SSH_CONFIG="$TEST_SSH_DIR/config"
-    export GH_BACKUP_DIR="$TEST_SSH_DIR/gh-accounts-backups"
-    
+    load helpers
+    isolate_home
     source lib/utils.sh
     source lib/backup.sh
 }
 
 teardown() {
-    [[ -d "$TEST_SSH_DIR" ]] && rm -rf "$TEST_SSH_DIR"
+    [[ -n "${TEST_HOME:-}" && -d "${TEST_HOME}" ]] && rm -rf "${TEST_HOME}"
 }
 
 # ---------------------------------------------------------------------------
@@ -36,10 +33,24 @@ teardown() {
 # ---------------------------------------------------------------------------
 # Backup file generation
 # ---------------------------------------------------------------------------
-@test "backup files use tar.gz compression" {
-    grep -q "tar.*gz\|\.tar\.gz" "$BATS_TEST_DIRNAME/../lib/backup.sh"
+@test "backup stores files in a timestamped directory" {
+    grep -q 'mkdir -p "${backup_path}"' "$BATS_TEST_DIRNAME/../lib/backup.sh"
 }
 
 @test "backup includes timestamp in filename" {
     grep -q "date\|strftime" "$BATS_TEST_DIRNAME/../lib/backup.sh"
+}
+
+@test "backup_create copies an existing SSH config" {
+    printf 'Host example\n' > "${GH_SSH_CONFIG}"
+    chmod 600 "${GH_SSH_CONFIG}"
+
+    backup_create >/dev/null
+
+    local found=0
+    local dir
+    for dir in "${GH_BACKUP_DIR}"/*/; do
+        [[ -f "${dir}/config" ]] && found=1
+    done
+    [[ "${found}" -eq 1 ]]
 }

@@ -6,6 +6,10 @@
 
 set -euo pipefail
 
+_GH_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=utils.sh
+source "${_GH_LIB_DIR}/utils.sh"
+
 # Accumulator — incremented by each check function, read by doctor_run.
 _doctor_issues=0
 
@@ -179,7 +183,7 @@ doctor_check_keys() {
     fi
 
     local key_issues=0
-    while IFS='|' read -r acct email alias kp mode; do
+    while IFS='|' read -r acct _email _alias kp _mode; do
         if [[ ! -f "${kp}" ]]; then
             if [[ ${key_issues} -eq 0 ]]; then
                 echo ""

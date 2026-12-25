@@ -2,6 +2,10 @@
 # gh-accounts :: account.sh — Account lifecycle (create, delete, update, switch, test, list, export)
 set -euo pipefail
 
+_GH_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=utils.sh
+source "${_GH_LIB_DIR}/utils.sh"
+
 account_create() {
     local account="${1}"
     local email="${2}"

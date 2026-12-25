@@ -6,6 +6,10 @@
 
 set -euo pipefail
 
+_GH_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=utils.sh
+source "${_GH_LIB_DIR}/utils.sh"
+
 # ---------------------------------------------------------------------------
 # Create a timestamped backup
 # ---------------------------------------------------------------------------
@@ -28,7 +32,7 @@ backup_create() {
     fi
 
     # Backup all gh-accounts keys
-    for key_file in "${GH_SSH_DIR}"/${GH_KEY_PREFIX}-*; do
+    for key_file in "${GH_SSH_DIR}/${GH_KEY_PREFIX}-"*; do
         [[ -f "${key_file}" ]] || continue
         cp -p "${key_file}" "${backup_path}/"
         count=$((count + 1))
@@ -73,7 +77,7 @@ backup_create_auto() {
     fi
 
     # Backup keys silently
-    for key_file in "${GH_SSH_DIR}"/${GH_KEY_PREFIX}-*; do
+    for key_file in "${GH_SSH_DIR}/${GH_KEY_PREFIX}-"*; do
         [[ -f "${key_file}" ]] || continue
         cp -p "${key_file}" "${backup_path}/"
     done
@@ -176,7 +180,7 @@ backup_restore() {
     fi
 
     # Restore keys
-    for key_file in "${restore_path}"/${GH_KEY_PREFIX}-*; do
+    for key_file in "${restore_path}/${GH_KEY_PREFIX}-"*; do
         [[ -f "${key_file}" ]] || continue
         local basename
         basename="$(basename "${key_file}")"

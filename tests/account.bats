@@ -5,21 +5,16 @@
 # =============================================================================
 
 setup() {
-    export TEST_SSH_DIR=$(mktemp -d)
-    export GH_SSH_DIR="$TEST_SSH_DIR"
-    export GH_SSH_CONFIG="$TEST_SSH_DIR/config"
-    export GH_SPLIT_DIR="$TEST_SSH_DIR/gh-accounts"
-    
-    touch "$GH_SSH_CONFIG"
-    chmod 600 "$GH_SSH_CONFIG"
-    
+    load helpers
+    isolate_home
     source lib/utils.sh
     source lib/config.sh
+    source lib/backup.sh
     source lib/account.sh
 }
 
 teardown() {
-    [[ -d "$TEST_SSH_DIR" ]] && rm -rf "$TEST_SSH_DIR"
+    [[ -n "${TEST_HOME:-}" && -d "${TEST_HOME}" ]] && rm -rf "${TEST_HOME}"
 }
 
 # ---------------------------------------------------------------------------
@@ -49,6 +44,10 @@ teardown() {
     declare -f account_switch > /dev/null
 }
 
+@test "account_set_default function exists" {
+    declare -f account_set_default > /dev/null
+}
+
 @test "account_export_json function exists" {
     declare -f account_export_json > /dev/null
 }
@@ -57,9 +56,10 @@ teardown() {
 # Key pair generation
 # ---------------------------------------------------------------------------
 @test "generated key uses ed25519 algorithm" {
-    grep -q "ssh-keygen.*ed25519\|ed25519.*ssh-keygen" "$BATS_TEST_DIRNAME/../lib/account.sh"
+    grep -q "ssh-keygen -t ed25519" "$BATS_TEST_DIRNAME/../lib/account.sh"
 }
 
 @test "key generation sets correct permissions (600)" {
-    grep -q "chmod.*600" "$BATS_TEST_DIRNAME/../lib/account.sh"
+    grep -q "chmod 600" "$BATS_TEST_DIRNAME/../lib/utils.sh"
+    grep -q "set_key_permissions" "$BATS_TEST_DIRNAME/../lib/account.sh"
 }

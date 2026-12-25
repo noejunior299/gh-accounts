@@ -5,7 +5,13 @@
 # =============================================================================
 
 setup() {
+    load helpers
+    isolate_home
     source lib/utils.sh
+}
+
+teardown() {
+    [[ -n "${TEST_HOME:-}" && -d "${TEST_HOME}" ]] && rm -rf "${TEST_HOME}"
 }
 
 # ---------------------------------------------------------------------------
@@ -77,4 +83,12 @@ setup() {
 # ---------------------------------------------------------------------------
 @test "print_banner function exists" {
     declare -f print_banner > /dev/null
+}
+
+@test "validate_account_name accepts a simple name" {
+    validate_account_name "work"
+}
+
+@test "validate_email accepts a simple address" {
+    validate_email "work@company.com"
 }
